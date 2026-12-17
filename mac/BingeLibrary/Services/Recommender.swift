@@ -150,7 +150,7 @@ final class Recommender {
     func dismiss(_ r: Recommendation) {
         dismissed.insert(r.id)
         UserDefaults.standard.set(Array(dismissed), forKey: "dismissedRecommendations")
-        withAnimation(.spring(duration: 0.4)) {
+        withAnimation(AppModel.ui) {
             picks.removeAll { $0.id == r.id }
             rows = rows.map { RecommendationRow(source: $0.source, watched: $0.watched, liked: $0.liked, items: $0.items.filter { $0.id != r.id }) }
         }
@@ -213,7 +213,7 @@ final class Recommender {
             }
             if newRows.count == 5 { break }
         }
-        withAnimation(.spring(duration: 0.5, bounce: 0.15)) { rows = newRows }
+        withAnimation(AppModel.motion) { rows = newRows }
     }
 
     // MARK: Cache on disk, so relaunching doesn't re-download everything

@@ -126,7 +126,7 @@ struct DetailPage: View {
         .onAppear {
             // With Reduce Motion, content is simply there: no swing, no slide.
             if reduceMotion { appeared = true } else {
-                withAnimation(.spring(duration: 0.6, bounce: 0.2).delay(0.12)) { appeared = true }
+                withAnimation(AppModel.reveal(0.6).delay(0.12)) { appeared = true }
             }
         }
         .confirmationDialog("Remove “\(libraryTitle?.name ?? "")” from your library?", isPresented: $confirmRemove) {
@@ -281,7 +281,7 @@ struct DetailPage: View {
                         defer { busy = false }
                         do {
                             let t = try await model.add(r, spottedOn: nil, source: "search", context: context).title
-                            withAnimation(.spring(duration: 0.4, bounce: 0.3)) { model.detail = .title(t.persistentModelID) }
+                            withAnimation(AppModel.ui) { model.detail = .title(t.persistentModelID) }
                         } catch { self.error = error.localizedDescription }
                     }
                 } label: {
@@ -292,8 +292,7 @@ struct DetailPage: View {
                 .disabled(busy)
             }
 
-            Spacer(minLength: 0)
-
+            // "More" sits with the controls it relates to, not pushed to the far edge.
             Menu {
                 if let t = libraryTitle {
                     Menu("Spotted On") {
@@ -406,7 +405,7 @@ private struct Hero: View {
         .onTapGesture {
             // Click the trailer to pause or resume it.
             guard started, playing || userPaused else { return }
-            withAnimation(.spring(duration: 0.3, bounce: 0.3)) { userPaused.toggle() }
+            withAnimation(AppModel.ui) { userPaused.toggle() }
         }
         .frame(height: height)
         .frame(maxWidth: .infinity)
@@ -452,9 +451,9 @@ private struct Hero: View {
                 }
             }
             .transition(.scale.combined(with: .opacity))
-            .animation(.spring(duration: 0.4, bounce: 0.3), value: playing)
-            .animation(.spring(duration: 0.4, bounce: 0.3), value: ended)
-            .animation(.spring(duration: 0.4, bounce: 0.3), value: userPaused)
+            .animation(AppModel.ui, value: playing)
+            .animation(AppModel.ui, value: ended)
+            .animation(AppModel.ui, value: userPaused)
         }
     }
 
@@ -463,7 +462,7 @@ private struct Hero: View {
         guard let trailerKey else { return }
         Task {
             let time = (playing || userPaused) && !ended ? await controller.currentTime() : 0
-            withAnimation(.spring(duration: 0.3)) { userPaused = true }
+            withAnimation(AppModel.ui) { userPaused = true }
             model.theater = TheaterItem(key: trailerKey, title: title, start: time)
             model.openTrailerWindow?()
         }
@@ -476,6 +475,7 @@ private struct HeroButton: View {
     let help: String
     let action: () -> Void
     @State private var hovering = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button(action: action) {
@@ -490,10 +490,10 @@ private struct HeroButton: View {
             .background(.ultraThinMaterial.opacity(0.9), in: Capsule())
             .overlay(Capsule().strokeBorder(.white.opacity(hovering ? 0.6 : 0.3)))
             .environment(\.colorScheme, .dark)
-            .scaleEffect(hovering ? 1.06 : 1)
+            .scaleEffect(hovering && !reduceMotion ? 1.06 : 1)
         }
         .buttonStyle(.plain)
-        .onHover { h in withAnimation(.spring(duration: 0.3, bounce: 0.4)) { hovering = h } }
+        .onHover { h in withAnimation(AppModel.ui) { hovering = h } }
         .help(help)
         .accessibilityLabel(label ?? help)
     }
@@ -533,7 +533,7 @@ struct OpinionControl: View {
     private func button(_ opinion: Opinion, symbol: String, help: String) -> some View {
         let active = title.opinion == opinion
         return Button {
-            withAnimation(.spring(duration: 0.35, bounce: 0.4)) { title.opinion = active ? .none : opinion }
+            withAnimation(AppModel.ui) { title.opinion = active ? .none : opinion }
         } label: {
             Image(systemName: active ? symbol + ".fill" : symbol)
                 .contentTransition(.symbolEffect(.replace))
@@ -559,7 +559,7 @@ private struct WhereToWatch: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Where to Watch").font(.title2.bold())
-                Text(info.region).font(.caption).foregroundStyle(.secondary)
+                Text(info.region).font(.footnote.weight(.medium)).foregroundStyle(.secondary)
             }
             if info.providers.isEmpty {
                 Text("No US streaming info right now.").foregroundStyle(.secondary)
@@ -572,7 +572,7 @@ private struct WhereToWatch: View {
                 section("Buy", info.providers.buy)
             }
             Text("Opens this title on each service. Data from JustWatch via TMDB.")
-                .font(.caption2).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(.secondary)
         }
     }
 
@@ -631,7 +631,7 @@ private struct ProviderRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .onHover { h in withAnimation(.spring(duration: 0.3, bounce: 0.3)) { hovering = h } }
+        .onHover { h in withAnimation(AppModel.ui) { hovering = h } }
         .help("Open \(name)")
     }
 }

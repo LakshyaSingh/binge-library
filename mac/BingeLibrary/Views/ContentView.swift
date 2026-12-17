@@ -60,7 +60,7 @@ struct ContentView: View {
             .coordinateSpace(.named("detailArea"))
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { DetailArea.frame = $0; DetailArea.size = $0.size }
             .overlay { if dropTargeted { DropOverlay().transition(.opacity.combined(with: .scale(scale: 1.02))) } }
-            .animation(.spring(duration: 0.3, bounce: 0.2), value: dropTargeted)
+            .animation(AppModel.ui, value: dropTargeted)
             // One search field: filters the library, or finds new titles on the Add page.
             .searchable(text: model.addPresented ? $model.titleSearch : $model.librarySearch,
                         placement: .toolbar,

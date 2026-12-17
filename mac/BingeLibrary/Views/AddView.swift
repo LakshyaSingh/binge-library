@@ -9,20 +9,33 @@ struct AddView: View {
     @State private var choosingFiles = false
 
     var body: some View {
+        let searching = !model.titleSearch.trimmingCharacters(in: .whitespaces).isEmpty
+        let reviewing = !model.reviewItems.isEmpty
         HStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
-                    DropZone(choose: { choosingFiles = true })
-                    if !model.reviewItems.isEmpty { reviewSection }
+                    // Until there is something to review, the drop zone is the page.
+                    if reviewing {
+                        DropZone(choose: { choosingFiles = true })
+                        reviewSection
+                    } else {
+                        DropZone(choose: { choosingFiles = true }, tall: true)
+                            .containerRelativeFrame(.vertical) { height, _ in max(height - 48, 360) }
+                    }
                 }
                 .padding(24)
                 .frame(maxWidth: 860, alignment: .leading)
                 .frame(maxWidth: .infinity)
             }
-            Divider()
-            SearchResults()
-                .frame(width: 320)
+            // Search results take a column only while you're searching.
+            if searching {
+                Divider()
+                SearchResults()
+                    .frame(width: 320)
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
+            }
         }
+        .animation(AppModel.ui, value: searching)
         .background(Color(nsColor: .windowBackgroundColor))
         .navigationTitle(model.detail == nil ? "Add Titles" : "")
         .navigationSubtitle(model.detail != nil ? "" : model.hasGemini ? "Screenshots are read by Gemini" : "Screenshots are read on this Mac")
@@ -64,7 +77,7 @@ struct AddView: View {
                 }
                 Spacer()
                 if model.reviewItems.contains(where: { $0.state == .skipped || $0.allDone || ($0.state == .ready && $0.found.isEmpty) }) {
-                    Button("Clear Done") { withAnimation(.spring(duration: 0.4)) { model.clearFinishedReviews() } }
+                    Button("Clear Done") { withAnimation(AppModel.ui) { model.clearFinishedReviews() } }
                         .buttonStyle(.borderless)
                 }
                 if selectable.count > 1 {
@@ -87,7 +100,10 @@ struct AddView: View {
 
 private struct DropZone: View {
     let choose: () -> Void
+    /// Fills the page (no screenshots yet) rather than sitting as a band at the top.
+    var tall = false
     @State private var hovering = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(spacing: 10) {
@@ -95,7 +111,7 @@ private struct DropZone: View {
                 .font(.system(size: 40, weight: .light))
                 .foregroundStyle(hovering ? Color.accentColor : .secondary)
                 .symbolEffect(.bounce, value: hovering)
-                .scaleEffect(hovering ? 1.08 : 1)
+                .scaleEffect(hovering && !reduceMotion ? 1.08 : 1)
             Text("Drop screenshots here").font(.title2.weight(.semibold))
             Text("Every title in a screenshot is found, including Netflix rows and lists. You can also paste with ⌘V or drop them on the Dock icon.")
                 .foregroundStyle(.secondary)
@@ -105,16 +121,22 @@ private struct DropZone: View {
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
                 .padding(.top, 6)
+            if tall {
+                Label("Or search for any movie or show in the search field above.", systemImage: "magnifyingglass")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 10)
+            }
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: tall ? .infinity : nil)
         .padding(.vertical, 40)
         .padding(.horizontal, 24)
         .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(.quaternary.opacity(hovering ? 0.9 : 0.55)))
         .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous)
             .strokeBorder(.tertiary, style: StrokeStyle(lineWidth: 1.5, dash: [7, 5])))
         .onHover { hovering = $0 }
-        .scaleEffect(hovering ? 1.008 : 1)
-        .animation(.spring(duration: 0.35, bounce: 0.3), value: hovering)
+        .scaleEffect(hovering && !reduceMotion ? 1.008 : 1)
+        .animation(AppModel.ui, value: hovering)
     }
 }
 
@@ -188,7 +210,7 @@ private struct ScreenshotCard: View {
             }
             Spacer(minLength: 0)
             if item.state != .queued && item.state != .working && (item.found.isEmpty || item.allDone || item.selected.isEmpty) {
-                Button("Dismiss") { withAnimation(.spring(duration: 0.4)) { item.state = .skipped } }
+                Button("Dismiss") { withAnimation(AppModel.ui) { item.state = .skipped } }
                     .buttonStyle(.borderless)
             }
         }
@@ -221,7 +243,7 @@ private struct ScreenshotCard: View {
                 if selectable.count > 1 {
                     let allOn = selectable.allSatisfy(\.include)
                     Button(allOn ? "Select None" : "Select All") {
-                        withAnimation(.spring(duration: 0.3)) { selectable.forEach { $0.include = !allOn } }
+                        withAnimation(AppModel.ui) { selectable.forEach { $0.include = !allOn } }
                     }
                     .buttonStyle(.borderless)
                 }
@@ -237,7 +259,7 @@ private struct ScreenshotCard: View {
                     .disabled(item.found.contains { $0.state == .adding })
                 }
             }
-            .animation(.spring(duration: 0.3), value: selected.count)
+            .animation(AppModel.ui, value: selected.count)
         }
     }
 }
@@ -308,7 +330,7 @@ private struct FoundRow: View {
         .padding(.vertical, 7)
         .contentShape(Rectangle())
         .onChange(of: inLibrary) { _, now in if now && found.state == .ready { found.include = false } }
-        .animation(.spring(duration: 0.4, bounce: 0.3), value: found.state)
+        .animation(AppModel.ui, value: found.state)
     }
 
     @ViewBuilder
@@ -372,7 +394,7 @@ private struct SearchResults: View {
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
-            .animation(.spring(duration: 0.4, bounce: 0.15), value: results.map(\.id))
+            .animation(AppModel.ui, value: results.map(\.id))
             .overlay {
                 if loading && results.isEmpty { ProgressView() }
                 else if query.isEmpty {
@@ -433,6 +455,6 @@ private struct SearchResults: View {
             }
         }
         .padding(.vertical, 3)
-        .animation(.spring(duration: 0.4, bounce: 0.4), value: inLibrary)
+        .animation(AppModel.ui, value: inLibrary)
     }
 }

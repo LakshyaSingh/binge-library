@@ -54,7 +54,7 @@ struct SeasonProgress: View {
     }
 
     private func summary(_ total: Int) -> String {
-        if let progress = title.seasonProgressText { return progress + ". It’s in Watched and Up Next." }
+        if let progress = title.seasonProgressText { return progress + "." }
         if title.seasonsWatched >= total && title.seasonsWatched > 0 { return "All caught up." }
         return total == 1 ? "Not watched yet." : "Click the last season you finished."
     }

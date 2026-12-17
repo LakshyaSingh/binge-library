@@ -79,7 +79,7 @@ struct LibraryView: View {
                     Button("Add Titles") { model.openAdd() }.buttonStyle(.borderedProminent)
                 }
             } else if list.isEmpty, let g = activeGenre, !unfiltered.isEmpty {
-                GenreEmptyView(genre: g) { withAnimation(.spring(duration: 0.45, bounce: 0.15)) { genre = "" } }
+                GenreEmptyView(genre: g) { withAnimation(AppModel.motion) { genre = "" } }
             } else if list.isEmpty {
                 ContentUnavailableView.search(text: model.librarySearch)
             } else {
@@ -106,7 +106,7 @@ struct LibraryView: View {
                         }
                     }
                     .padding(24)
-                    .animation(.spring(duration: 0.45, bounce: 0.15), value: list.map(\.persistentModelID))
+                    .animation(AppModel.motion, value: list.map(\.persistentModelID))
                 }
                 // ⌘A selects every title shown; Delete removes the selection (after asking).
                 .onCommand(#selector(NSResponder.selectAll(_:))) { selectAll(list) }
@@ -136,27 +136,27 @@ struct LibraryView: View {
             if !covered && model.selecting {
                 selectionToolbar(list)
             } else if !covered {
-            ToolbarItem {
+            // Actions together (Add, Select), then the ways to narrow the view together (type,
+            // genre, sort). Every control is an icon, so none of them reads as the odd one out.
+            ToolbarItemGroup {
                 AddButton(pending: model.pendingReviewCount) { model.openAdd() }
+                Button { model.toggleSelecting() } label: {
+                    Label("Select", systemImage: "checkmark.circle")
+                }
+                .help("Select several titles to change or remove them at once (or ⌘-click a poster)")
+                .disabled(list.isEmpty)
             }
             ToolbarItem {
-                Button("Select") { model.toggleSelecting() }
-                    .help("Select several titles to change or remove them at once (or ⌘-click a poster)")
-                    .disabled(list.isEmpty)
-            }
-            ToolbarItem {
-                Picker("Type", selection: $type.animation(.spring(duration: 0.4, bounce: 0.15))) {
+                Picker("Type", selection: $type.animation(AppModel.ui)) {
                     ForEach(TypeFilter.allCases) { Text($0.rawValue).tag($0) }
                 }
                 .pickerStyle(.segmented)
                 .help("Show movies, TV shows or both")
             }
-            ToolbarItem {
+            ToolbarItemGroup {
                 GenreFilterMenu(selection: $genre, counts: Self.genreCounts(unfiltered))
-            }
-            ToolbarItem {
                 Menu {
-                    Picker("Sort By", selection: $sort.animation(.spring(duration: 0.45, bounce: 0.15))) {
+                    Picker("Sort By", selection: $sort.animation(AppModel.motion)) {
                         ForEach(LibrarySort.allCases) { Text($0.rawValue).tag($0) }
                     }
                     .pickerStyle(.inline)
@@ -184,7 +184,7 @@ struct LibraryView: View {
         .confirmationDialog("Remove “\(pendingDelete?.name ?? "")” from your library?",
                             isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } })) {
             Button("Remove", role: .destructive) {
-                if let t = pendingDelete { withAnimation(.spring(duration: 0.4)) { context.delete(t) } }
+                if let t = pendingDelete { withAnimation(AppModel.ui) { context.delete(t) } }
             }
         }
     }
@@ -194,25 +194,25 @@ struct LibraryView: View {
     private var selectedList: [Title] { titles.filter { model.selectedTitles.contains($0.persistentModelID) } }
 
     private func selectAll(_ list: [Title]) {
-        withAnimation(.spring(duration: 0.3, bounce: 0.2)) {
+        withAnimation(AppModel.ui) {
             model.selecting = true
             model.selectedTitles = Set(list.map(\.persistentModelID))
         }
     }
 
     private func setStatus(_ status: WatchStatus) {
-        withAnimation(.spring(duration: 0.4)) {
+        withAnimation(AppModel.ui) {
             for t in selectedList { t.status = status }
             model.selectedTitles = []
         }
     }
 
     private func setOpinion(_ opinion: Opinion) {
-        withAnimation(.spring(duration: 0.3)) { for t in selectedList { t.opinion = opinion } }
+        withAnimation(AppModel.ui) { for t in selectedList { t.opinion = opinion } }
     }
 
     private func removeSelected() {
-        withAnimation(.spring(duration: 0.4)) {
+        withAnimation(AppModel.ui) {
             for t in selectedList { context.delete(t) }
             model.selectedTitles = []
             model.selecting = false
@@ -225,7 +225,7 @@ struct LibraryView: View {
         let allSelected = !list.isEmpty && list.allSatisfy { model.selectedTitles.contains($0.persistentModelID) }
         ToolbarItem {
             Button(allSelected ? "Deselect All" : "Select All") {
-                if allSelected { withAnimation(.spring(duration: 0.3)) { model.selectedTitles = [] } } else { selectAll(list) }
+                if allSelected { withAnimation(AppModel.ui) { model.selectedTitles = [] } } else { selectAll(list) }
             }
             .help(allSelected ? "Deselect all titles" : "Select every title shown (⌘A)")
         }
@@ -293,7 +293,7 @@ struct LibraryView: View {
             Divider()
         }
         ForEach(WatchStatus.allCases) { s in
-            Button { withAnimation(.spring(duration: 0.4)) { title.status = s } } label: {
+            Button { withAnimation(AppModel.ui) { title.status = s } } label: {
                 Label("Mark as \(s.label)", systemImage: title.status == s ? "checkmark" : s.symbol)
             }
             .disabled(title.status == s)
@@ -302,7 +302,7 @@ struct LibraryView: View {
             Menu("Seasons Watched") {
                 ForEach(0...total, id: \.self) { n in
                     Toggle(isOn: Binding(get: { title.seasonsWatched == n },
-                                         set: { if $0 { withAnimation(.spring(duration: 0.4)) { title.markSeasons(n) } } })) {
+                                         set: { if $0 { withAnimation(AppModel.ui) { title.markSeasons(n) } } })) {
                         Text(SeasonProgress.optionName(n, total: total))
                     }
                 }
@@ -417,7 +417,7 @@ struct PosterCard: View {
         // Hover tracking is switched off while scrolling: posters sliding under a still pointer
         // otherwise make SwiftUI re-check every card's hover area on every frame.
         .modifier(HoverIf(on: !ScrollActivity.shared.isScrolling, hovering: $hovering))
-        .animation(.spring(duration: 0.4, bounce: 0.3), value: title.status)
+        .animation(AppModel.ui, value: title.status)
     }
 
     /// The meta line, with a small thumb when you've rated the title.
@@ -469,7 +469,7 @@ struct AddButton: View {
                     .allowsHitTesting(false)
             }
         }
-        .animation(.spring(duration: 0.35, bounce: 0.4), value: pending)
+        .animation(AppModel.ui, value: pending)
         .help("Add titles from screenshots or search (⌘N)")
         .accessibilityLabel(pending > 0 ? "Add Titles, \(pending) waiting for review" : "Add Titles")
     }
@@ -495,7 +495,7 @@ struct HoverIf: ViewModifier {
     @Binding var hovering: Bool
     func body(content: Content) -> some View {
         Group {
-            if on { content.onHover { h in withAnimation(.spring(duration: 0.35, bounce: 0.35)) { hovering = h } } } else { content }
+            if on { content.onHover { h in withAnimation(AppModel.ui) { hovering = h } } } else { content }
         }
         .onChange(of: on) { _, now in if !now && hovering { hovering = false } }
     }

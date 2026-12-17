@@ -49,4 +49,15 @@ extension AppModel {
     static var motion: Animation {
         NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? .easeInOut(duration: 0.2) : pageSpring
     }
+
+    /// Controls, hover and small state changes: a quick spring with no bounce. Apple keeps
+    /// bounce for things you fling; a toggle or a hover that overshoots feels toy-like.
+    static var ui: Animation {
+        NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? .easeInOut(duration: 0.15) : .spring(duration: 0.3, bounce: 0)
+    }
+
+    /// Longer entrances (a page's contents settling in): smooth, no bounce.
+    static func reveal(_ duration: Double) -> Animation {
+        NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: duration, bounce: 0)
+    }
 }

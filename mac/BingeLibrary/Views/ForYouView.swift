@@ -59,7 +59,7 @@ struct ForYouView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let g = activeGenre, nothingInGenre, !recommender.isLoading {
-                GenreEmptyView(genre: g) { withAnimation(.spring(duration: 0.45, bounce: 0.15)) { genre = "" } }
+                GenreEmptyView(genre: g) { withAnimation(AppModel.motion) { genre = "" } }
             } else if let error = recommender.lastError, picks.isEmpty {
                 ContentUnavailableView {
                     Label("Couldn’t Load Recommendations", systemImage: "wifi.exclamationmark")
@@ -80,7 +80,7 @@ struct ForYouView: View {
                                             .transition(.scale(scale: 0.85).combined(with: .opacity))
                                     }
                                 }
-                                .animation(.spring(duration: 0.45, bounce: 0.15), value: picks.prefix(18).map(\.id))
+                                .animation(AppModel.motion, value: picks.prefix(18).map(\.id))
                             }
                         }
                         ForEach(recommender.rows) { row in
@@ -98,7 +98,7 @@ struct ForYouView: View {
                                         }
                                         .padding(.vertical, 8)
                                         .padding(.horizontal, 24)
-                                        .animation(.spring(duration: 0.45, bounce: 0.15), value: items.map(\.id))
+                                        .animation(AppModel.motion, value: items.map(\.id))
                                     }
                                     .scrollIndicators(.never)
                                     .padding(.horizontal, -24)
@@ -120,7 +120,7 @@ struct ForYouView: View {
                     AddButton(pending: model.pendingReviewCount) { model.openAdd() }
                 }
                 ToolbarItem {
-                    Picker("Type", selection: $type.animation(.spring(duration: 0.4, bounce: 0.15))) {
+                    Picker("Type", selection: $type.animation(AppModel.ui)) {
                         ForEach(TypeFilter.allCases) { Text($0.rawValue).tag($0) }
                     }
                     .pickerStyle(.segmented)
@@ -235,11 +235,14 @@ private struct RecommendationCard: View {
         if let first = rec.because.first {
             let more = rec.because.count - 1
             if more > 0 {
+                // One line, not two: the title it came from, then how many more, as a count.
                 Button { showSources = true } label: {
-                    Text("Because you added \(first) and \(Text("\(more) more").foregroundStyle(.tint))")
-                        .font(.caption).foregroundStyle(.secondary)
-                        .lineLimit(2).multilineTextAlignment(.leading)
-                        .contentShape(Rectangle())
+                    HStack(spacing: 4) {
+                        Text("Like \(first)").lineLimit(1).truncationMode(.tail)
+                        Text("+\(more)").foregroundStyle(.tint).fixedSize()
+                    }
+                    .font(.caption).foregroundStyle(.secondary)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .padding(.top, 4)
@@ -249,8 +252,9 @@ private struct RecommendationCard: View {
                     SourcesPopover(rec: rec, library: library) { showSources = false }
                 }
             } else {
-                Text("Because you added \(first)")
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(2).padding(.top, 4)
+                Text("Like \(first)")
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(1).padding(.top, 4)
+                    .help("Because you added \(first)")
             }
         }
     }
@@ -282,7 +286,7 @@ private struct RecommendationCard: View {
 
     private func add() {
         guard !adding else { return }
-        withAnimation(.spring(duration: 0.35, bounce: 0.4)) { adding = true }
+        withAnimation(AppModel.ui) { adding = true }
         Task {
             _ = try? await model.add(rec.result, spottedOn: nil, source: "recommendation", context: context)
         }
@@ -353,7 +357,7 @@ private struct DislikeButton: View {
     @Bindable var title: Title
     var body: some View {
         let on = title.opinion == .disliked
-        Button { withAnimation(.spring(duration: 0.35)) { title.opinion = on ? .none : .disliked } } label: {
+        Button { withAnimation(AppModel.ui) { title.opinion = on ? .none : .disliked } } label: {
             Image(systemName: on ? "hand.thumbsdown.fill" : "hand.thumbsdown")
                 .font(.callout)
                 .foregroundStyle(on ? .primary : .secondary)

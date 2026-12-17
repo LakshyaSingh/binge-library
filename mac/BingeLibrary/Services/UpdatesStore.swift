@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 
 /// Every alert Binge Library has found, kept so a dismissed notification is never lost.
 /// Saved as a small JSON file next to the library (not in it), newest first, up to 500 entries.
@@ -15,6 +16,15 @@ final class UpdatesStore {
             case .season: "sparkles.tv"
             case .premiere: "calendar.badge.clock"
             case .other: "bell"
+            }
+        }
+        /// Each kind keeps one color everywhere, so the list scans at a glance.
+        var tint: Color {
+            switch self {
+            case .streaming: .green
+            case .season: .purple
+            case .premiere: .orange
+            case .other: .gray
             }
         }
     }

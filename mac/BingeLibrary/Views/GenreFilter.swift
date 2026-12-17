@@ -10,7 +10,7 @@ struct GenreFilterMenu: View {
 
     var body: some View {
         Menu {
-            Picker("Genre", selection: $selection.animation(.spring(duration: 0.45, bounce: 0.15))) {
+            Picker("Genre", selection: $selection.animation(AppModel.motion)) {
                 Text("All Genres").tag("")
                 Divider()
                 ForEach(Genre.allCases.filter { (counts[$0] ?? 0) > 0 || $0 == current }) { g in

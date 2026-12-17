@@ -172,11 +172,11 @@ struct YearInReviewView: View {
             }
         }
         .onAppear {
-            if reduceMotion { shown = true } else { withAnimation(.spring(duration: 0.9, bounce: 0.15).delay(0.1)) { shown = true } }
+            if reduceMotion { shown = true } else { withAnimation(AppModel.reveal(0.9).delay(0.1)) { shown = true } }
         }
         .onChange(of: year) {
             shown = false
-            if reduceMotion { shown = true } else { withAnimation(.spring(duration: 0.9, bounce: 0.15)) { shown = true } }
+            if reduceMotion { shown = true } else { withAnimation(AppModel.reveal(0.9)) { shown = true } }
         }
         .task(id: year) {
             shareCard = shareImage(YearStats(year: year, titles: titles))
@@ -227,7 +227,7 @@ struct YearInReviewView: View {
 
     private func statTiles(_ s: YearStats) -> some View {
         HStack(spacing: 16) {
-            tile(value: s.hours, label: s.hoursAreEstimate ? "hours watched (about)" : "hours watched", symbol: "clock.fill", tint: .orange)
+            tile(value: s.hours, label: s.hoursAreEstimate ? "estimated hours watched" : "hours watched", symbol: "clock.fill", tint: .orange)
             tile(value: s.watched.count, label: "titles watched", symbol: "checkmark.circle.fill", tint: .green)
             tile(value: s.added.count, label: "added to your list", symbol: "plus.circle.fill", tint: .blue)
             tile(value: s.series, label: s.series == 1 ? "series finished" : "series finished", symbol: "tv.fill", tint: .purple)

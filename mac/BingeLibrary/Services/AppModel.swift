@@ -109,14 +109,14 @@ final class AppModel {
     var selectedTitles: Set<PersistentIdentifier> = []
 
     func toggleSelecting() {
-        withAnimation(.spring(duration: 0.35, bounce: 0.2)) {
+        withAnimation(AppModel.ui) {
             selecting.toggle()
             if !selecting { selectedTitles = [] }
         }
     }
 
     func toggleSelected(_ id: PersistentIdentifier) {
-        withAnimation(.spring(duration: 0.3, bounce: 0.35)) {
+        withAnimation(AppModel.ui) {
             if !selecting { selecting = true }
             if selectedTitles.contains(id) { selectedTitles.remove(id) } else { selectedTitles.insert(id) }
         }
@@ -184,7 +184,7 @@ final class AppModel {
         let items = images.map(ReviewItem.init)
         if detail != nil { closeDetail() }
         if !addPresented { openAdd() }
-        withAnimation(.spring(duration: 0.45, bounce: 0.2)) {
+        withAnimation(AppModel.motion) {
             reviewItems.insert(contentsOf: items, at: 0)
         }
         pending.append(contentsOf: items)
@@ -220,7 +220,7 @@ final class AppModel {
                 do {
                     let result = try await recognizer.recognize(item.data)
                     let found = makeFound(result, excluding: item)
-                    withAnimation(.spring(duration: 0.45, bounce: 0.18)) {
+                    withAnimation(AppModel.motion) {
                         item.method = result.method
                         item.notes = result.notes
                         item.detectedText = result.detectedTitle
@@ -281,7 +281,7 @@ final class AppModel {
         withAnimation(.smooth(duration: 0.2)) { f.state = .adding }
         do {
             let outcome = try await add(match, spottedOn: platform, source: "screenshot", context: context)
-            withAnimation(.spring(duration: 0.45, bounce: 0.35)) {
+            withAnimation(AppModel.motion) {
                 if case .alreadyInLibrary = outcome { f.state = .alreadyInLibrary } else { f.state = .added }
             }
         } catch {

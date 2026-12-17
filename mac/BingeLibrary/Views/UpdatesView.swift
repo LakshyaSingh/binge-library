@@ -43,6 +43,7 @@ struct UpdatesView: View {
                         withAnimation(AppModel.motion) { store.markAllRead() }
                     } label: {
                         Label("Mark All as Read", systemImage: "checkmark.circle")
+                            .labelStyle(.titleAndIcon)
                     }
                     .disabled(store.unreadCount == 0)
                     .help("Mark all updates as read")
@@ -111,7 +112,7 @@ struct UpdatesView: View {
                 }
                 Text("Updates stay here after you dismiss a notification. Streaming data from JustWatch via TMDB.")
                     .font(.footnote)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
                     .padding(.top, 22)
             }
             .padding(.horizontal, 28)
@@ -187,7 +188,7 @@ private struct UpdateRow: View {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
                         Image(systemName: item.kind.symbol)
-                            .foregroundStyle(.tint)
+                            .foregroundStyle(item.kind.tint)
                             .font(.callout)
                         Text(item.headline)
                             .font(.headline)
