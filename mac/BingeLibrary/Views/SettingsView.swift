@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 import SwiftData
 
 /// The Settings window: one short tab per topic, so every pane fits on any screen.
@@ -40,6 +41,10 @@ private struct GeneralPane: View {
     @AppStorage("appearance") private var appearance: AppearanceMode = .system
     @AppStorage("autoplayTrailers") private var autoplayTrailers = true
     @State private var status: String?
+    @State private var choosingExport = false
+    @State private var importing = false
+    @State private var importProgress = 0.0
+    @State private var importStatus: String?
 
     var body: some View {
         Form {
@@ -56,6 +61,15 @@ private struct GeneralPane: View {
             }
 
             Section {
+                LabeledContent {
+                    Button(importing ? "Importing…" : "Choose Files…") { choosingExport = true }
+                        .disabled(importing || !model.hasTMDB)
+                } label: {
+                    Text("Letterboxd, IMDb or Trakt")
+                    Text("Choose the files from your export: watched, watchlist and ratings CSVs (Letterboxd, IMDb) or JSON (Trakt). Watchlists become Up Next, everything else Watched, and ratings become stars.")
+                }
+                if importing { ProgressView(value: importProgress) }
+                if let importStatus { Text(importStatus).font(.caption).foregroundStyle(.secondary) }
                 LabeledContent("Earlier web version") {
                     Button("Import Library…") {
                         let n = LegacyImport.run(from: LegacyImport.defaultFolder, model: model, context: context)
@@ -67,6 +81,20 @@ private struct GeneralPane: View {
         }
         .formStyle(.grouped)
         .settingsPaneSize()
+        .fileImporter(isPresented: $choosingExport, allowedContentTypes: [.commaSeparatedText, .json, .plainText],
+                      allowsMultipleSelection: true) { result in
+            guard case .success(let urls) = result else { return }
+            let entries = ExternalImport.entries(from: urls)
+            guard !entries.isEmpty else { importStatus = "Those files didn’t have any titles in a format Binge Library knows."; return }
+            importing = true; importProgress = 0; importStatus = "Finding \(entries.count) titles…"
+            Task {
+                let summary = await ExternalImport.run(entries, model: model, context: context) { done, total in
+                    importProgress = total == 0 ? 1 : Double(done) / Double(total)
+                }
+                importing = false
+                importStatus = summary.text + (summary.notFound.isEmpty ? "" : " Not found: " + summary.notFound.prefix(5).joined(separator: ", ") + (summary.notFound.count > 5 ? "…" : ""))
+            }
+        }
     }
 }
 
@@ -74,6 +102,7 @@ private struct ServicesPane: View {
     @Environment(AppModel.self) private var model
     @State private var tmdb = ""
     @State private var gemini = ""
+    @State private var omdb = ""
     @State private var status: String?
 
     var body: some View {
@@ -91,14 +120,20 @@ private struct ServicesPane: View {
             } header: { Text("Screenshot Recognition") }
 
             Section {
+                keyField("OMDb", connected: model.hasOMDb, text: $omdb, prompt: "API key (optional)")
+                Text("Optional. Shows IMDb, Rotten Tomatoes and Metacritic scores on title pages. Get a free key at [omdbapi.com](https://www.omdbapi.com/apikey.aspx).")
+                    .font(.caption).foregroundStyle(.secondary)
+            } header: { Text("Critic Scores") }
+
+            Section {
                 HStack {
                     Button("Save Keys") {
-                        model.saveKeys(tmdb: tmdb.isEmpty ? nil : tmdb, gemini: gemini.isEmpty ? nil : gemini)
-                        tmdb = ""; gemini = ""
+                        model.saveKeys(tmdb: tmdb.isEmpty ? nil : tmdb, gemini: gemini.isEmpty ? nil : gemini, omdb: omdb.isEmpty ? nil : omdb)
+                        tmdb = ""; gemini = ""; omdb = ""
                         status = "Saved to your Keychain."
                     }
                     .buttonStyle(.borderedProminent)
-                    .disabled(tmdb.isEmpty && gemini.isEmpty)
+                    .disabled(tmdb.isEmpty && gemini.isEmpty && omdb.isEmpty)
                     if let status { Text(status).font(.callout).foregroundStyle(.secondary) }
                 }
                 Text("Keys are stored in your Mac’s Keychain. This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming availability from JustWatch.")

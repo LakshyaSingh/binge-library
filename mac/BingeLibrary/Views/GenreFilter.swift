@@ -1,15 +1,31 @@
 import SwiftUI
 
-/// Toolbar menu that filters by genre. Lists only genres present in what's on screen, with counts.
+/// The one Filter menu in the toolbar: movies or TV, then genre (only genres present, with counts).
 struct GenreFilterMenu: View {
     /// Genre.rawValue, or "" for all genres.
     @Binding var selection: String
     let counts: [Genre: Int]
+    /// Movies / TV / both, when the page offers it.
+    var type: Binding<TypeFilter>? = nil
 
     private var current: Genre? { Genre(rawValue: selection) }
+    private var typeValue: TypeFilter { type?.wrappedValue ?? .all }
+    private var isFiltering: Bool { current != nil || typeValue != .all }
+
+    /// "TV Shows · Drama", "Movies", "Drama", or "Filter".
+    private var summary: String {
+        let parts = [typeValue == .all ? nil : typeValue.rawValue, current?.rawValue].compactMap { $0 }
+        return parts.isEmpty ? "Filter" : parts.joined(separator: " · ")
+    }
 
     var body: some View {
         Menu {
+            if let type {
+                Picker("Show", selection: type.animation(AppModel.motion)) {
+                    ForEach(TypeFilter.allCases) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.inline)
+            }
             Picker("Genre", selection: $selection.animation(AppModel.motion)) {
                 Text("All Genres").tag("")
                 Divider()
@@ -19,12 +35,11 @@ struct GenreFilterMenu: View {
             }
             .pickerStyle(.inline)
         } label: {
-            Label(current?.rawValue ?? "Genre",
-                  systemImage: current == nil ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
+            Label(summary, systemImage: isFiltering ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
                 .labelStyle(.titleAndIcon)
         }
-        .help(current.map { "Showing \($0.rawValue) only. Click to change genre." } ?? "Filter by genre")
-        .accessibilityLabel(current.map { "Genre filter, \($0.rawValue)" } ?? "Genre filter, all genres")
+        .help(isFiltering ? "Showing \(summary) only. Click to change." : "Filter by movies, TV shows or genre")
+        .accessibilityLabel("Filter, \(isFiltering ? summary : "showing everything")")
     }
 }
 

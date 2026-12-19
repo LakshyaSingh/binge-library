@@ -31,6 +31,7 @@ struct LibraryView: View {
         case .forYou: "For You"
         case .review: "Year in Review"
         case .updates: "Updates"
+        case .list(let id): ListsStore.shared.list(id)?.name ?? "List"
         }
     }
 
@@ -42,6 +43,7 @@ struct LibraryView: View {
             let matchesFilter: Bool = switch filter {
             case .status(let s): t.isIn(s)
             case .platform(let p): t.allPlatforms.contains(p)
+            case .list(let id): t.isInList(id)
             default: true
             }
             let matchesType = type == .all || (type == .tv) == t.isTV
@@ -146,15 +148,8 @@ struct LibraryView: View {
                 .help("Select several titles to change or remove them at once (or ⌘-click a poster)")
                 .disabled(list.isEmpty)
             }
-            ToolbarItem {
-                Picker("Type", selection: $type.animation(AppModel.ui)) {
-                    ForEach(TypeFilter.allCases) { Text($0.rawValue).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .help("Show movies, TV shows or both")
-            }
             ToolbarItemGroup {
-                GenreFilterMenu(selection: $genre, counts: Self.genreCounts(unfiltered))
+                GenreFilterMenu(selection: $genre, counts: Self.genreCounts(unfiltered), type: $type)
                 Menu {
                     Picker("Sort By", selection: $sort.animation(AppModel.motion)) {
                         ForEach(LibrarySort.allCases) { Text($0.rawValue).tag($0) }
@@ -253,6 +248,19 @@ struct LibraryView: View {
             .help("Thumbs up or down for the selected titles")
         }
         ToolbarItem {
+            Menu {
+                ForEach(ListsStore.shared.lists) { list in
+                    Button(list.name) { for t in selectedList where !t.isInList(list.id) { t.listIDs.append(list.id) } }
+                }
+                if !ListsStore.shared.lists.isEmpty { Divider() }
+                Button("New List…") { model.newListForSelection = true }
+            } label: {
+                Label("Add to List", systemImage: "text.badge.plus").labelStyle(.titleAndIcon)
+            }
+            .disabled(none)
+            .help("Add the selected titles to one of your lists")
+        }
+        ToolbarItem {
             Button(role: .destructive) { confirmBulkRemove = true } label: {
                 Label("Remove", systemImage: "trash").labelStyle(.titleAndIcon)
             }
@@ -316,6 +324,13 @@ struct LibraryView: View {
             Label("Not for Me", systemImage: "hand.thumbsdown")
         }
         Divider()
+        Menu("Add to List") {
+            ForEach(ListsStore.shared.lists) { list in
+                Toggle(isOn: Binding(get: { title.isInList(list.id) }, set: { _ in title.toggleList(list.id) })) { Text(list.name) }
+            }
+            if !ListsStore.shared.lists.isEmpty { Divider() }
+            Button("New List…") { model.newListFor = title.persistentModelID }
+        }
         Menu("Spotted On") {
             Button("None") { title.platform = nil }
             ForEach(Platform.allCases) { p in

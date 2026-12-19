@@ -76,6 +76,11 @@ struct DetailPage: View {
     @State private var appeared = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var scrolledAway = false
+    @State private var extras = TMDBExtras()
+    @State private var scores: [OMDbClient.Score] = []
+    @State private var tint: Color?
+    @State private var newListName = ""
+    @State private var askingNewList = false
 
     private var libraryTitle: Title? {
         switch item {
@@ -88,7 +93,12 @@ struct DetailPage: View {
 
     var body: some View {
         ZStack {
-            Rectangle().fill(.background).ignoresSafeArea()
+            // The page takes the artwork's color (a neutral dark until it's known), and only darkens
+            // well below the backdrop, so the backdrop's fade meets the same color without a seam.
+            (tint ?? Color(white: 0.11))
+                .overlay(LinearGradient(stops: [.init(color: .clear, location: 0.55), .init(color: .black.opacity(0.45), location: 1)],
+                                        startPoint: .top, endPoint: .bottom))
+                .ignoresSafeArea()
             if let info {
                 page(info)
             } else if let error {
@@ -96,6 +106,20 @@ struct DetailPage: View {
             } else {
                 ProgressView()
             }
+        }
+        // Title pages are always dark, like a cinema: artwork and color read best there.
+        .environment(\.colorScheme, .dark)
+        .task(id: info.map { "\($0.type):\($0.tmdbID)" }) { await loadExtras() }
+        .alert("New List", isPresented: $askingNewList) {
+            TextField("Name", text: $newListName)
+            Button("Create") {
+                let list = ListsStore.shared.create(newListName)
+                libraryTitle?.toggleList(list.id)
+                newListName = ""
+            }
+            Button("Cancel", role: .cancel) { newListName = "" }
+        } message: {
+            Text("Add “\(info?.name ?? "")” to a new list.")
         }
         .toolbar {
             ToolbarItem(placement: .navigation) {
@@ -145,86 +169,189 @@ struct DetailPage: View {
 
     // MARK: Page
 
-    private func page(_ info: ShowInfo) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                Hero(backdrop: info.backdrop, trailerKey: info.trailerKey, title: info.name, scrolledAway: scrolledAway)
+    private func loadExtras() async {
+        guard let info else { return }
+        async let colorTask = ArtworkTint.color(for: info.poster?.tmdbSize("w185") ?? info.poster)
+        if let e = try? await model.tmdb.extras(type: info.type, id: info.tmdbID) {
+            withAnimation(AppModel.ui) { extras = e }
+            if let imdb = e.imdbID, let omdb = model.omdb {
+                let found = await omdb.scores(imdbID: imdb)
+                withAnimation(AppModel.ui) { scores = found }
+            }
+        }
+        if let c = await colorTask { withAnimation(.easeInOut(duration: 0.6)) { tint = c } }
+    }
 
-                // Poster + title overlapping the bottom of the hero
-                HStack(alignment: .bottom, spacing: 26) {
-                    PosterImage(url: info.poster?.tmdbSize("w500"), title: info.name, cornerRadius: 12, maxPixel: 900)
-                        .frame(width: 180)
-                        .shadow(color: .black.opacity(0.35), radius: 22, y: 12)
-                        .rotation3DEffect(.degrees(appeared ? 0 : -14), axis: (x: 0, y: 1, z: 0), perspective: 0.6)
-                        .scaleEffect(appeared ? 1 : 0.9)
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(info.name)
-                            .font(.system(size: 44, weight: .bold))
-                            .tracking(-0.8)
-                            .lineLimit(3)
-                            .minimumScaleFactor(0.6)
-                        HStack(spacing: 10) {
-                            Text(info.meta)
-                            if let r = info.rating {
-                                Label(r.formatted(.number.precision(.fractionLength(1))), systemImage: "star.fill")
-                                    .foregroundStyle(.yellow)
-                                    .labelStyle(.titleAndIcon)
-                            }
-                        }
-                        .font(.title3)
-                        .foregroundStyle(.secondary)
-                        if !info.genres.isEmpty {
-                            Text(info.genres.joined(separator: " · ")).font(.callout).foregroundStyle(.secondary)
-                        }
-                        if let upcoming = info.upcoming {
-                            Label(upcoming, systemImage: "calendar.badge.clock")
-                                .font(.callout.weight(.semibold))
-                                .foregroundStyle(.tint)
-                                .padding(.top, 2)
+    private func page(_ info: ShowInfo) -> some View {
+        ScrollViewReader { proxy in
+        ScrollView {
+            VStack(spacing: 0) {
+                Hero(backdrop: info.backdrop, trailerKey: info.trailerKey, title: info.name, scrolledAway: scrolledAway,
+                     fade: tint ?? Color(white: 0.11))
+
+                // Centered poster and title, overlapping the bottom of the hero.
+                VStack(spacing: 8) {
+                    PosterImage(url: info.poster?.tmdbSize("w500"), title: info.name, cornerRadius: 14, maxPixel: 900)
+                        .frame(width: 190)
+                        .shadow(color: .black.opacity(0.5), radius: 28, y: 14)
+                        .scaleEffect(appeared ? 1 : 0.92)
+                        .padding(.bottom, 10)
+                    Text(info.name)
+                        .font(.system(size: 38, weight: .bold))
+                        .tracking(-0.6)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(3)
+                        .minimumScaleFactor(0.6)
+                    HStack(spacing: 10) {
+                        Text(info.meta)
+                        if let r = info.rating {
+                            Label(r.formatted(.number.precision(.fractionLength(1))), systemImage: "star.fill")
+                                .foregroundStyle(.yellow)
+                                .labelStyle(.titleAndIcon)
                         }
                     }
-                    .padding(.bottom, 6)
-                    .offset(y: appeared ? 0 : 16)
-                    .opacity(appeared ? 1 : 0)
+                    .font(.title3)
+                    .foregroundStyle(.secondary)
+                    if let t = libraryTitle, t.status == .watched, let when = t.watchedAt {
+                        Text("Watched on \(when.formatted(date: .long, time: .omitted))")
+                            .font(.callout).foregroundStyle(.secondary)
+                    } else if let t = libraryTitle, let label = t.nextEpisodeLabel {
+                        Text("Up next: \(label)").font(.callout).foregroundStyle(.secondary)
+                    }
+                    if let upcoming = info.upcoming {
+                        Label(upcoming, systemImage: "calendar.badge.clock")
+                            .font(.callout.weight(.semibold))
+                            .foregroundStyle(.tint)
+                            .padding(.top, 2)
+                    }
                 }
+                .frame(maxWidth: .infinity)
                 .padding(.horizontal, 40)
-                .padding(.top, -150)
+                .padding(.top, -200)
+                .offset(y: appeared ? 0 : 16)
+                .opacity(appeared ? 1 : 0)
 
                 actions(info)
                     .task(id: "\(info.type):\(info.tmdbID)") { await LinkResolver.shared.load(type: info.type, id: info.tmdbID, name: info.name) }
+                    .padding(.top, 22)
                     .padding(.horizontal, 40)
-                    .padding(.top, 28)
                     .offset(y: appeared ? 0 : 20)
                     .opacity(appeared ? 1 : 0)
 
                 if let t = libraryTitle, t.isTV {
-                    SeasonProgress(title: t)
-                        .padding(.horizontal, 40)
-                        .padding(.top, 18)
-                        .offset(y: appeared ? 0 : 20)
-                        .opacity(appeared ? 1 : 0)
+                    VStack(spacing: 14) {
+                        SeasonProgress(title: t)
+                        EpisodeProgress(title: t, seasonLengths: extras.seasonLengths)
+                    }
+                    .padding(.top, 22)
+                    .padding(.horizontal, 40)
+                    .opacity(appeared ? 1 : 0)
                 }
 
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .top, spacing: 48) {
-                        about(info).frame(maxWidth: 640, alignment: .leading)
-                        WhereToWatch(info: info, title: libraryTitle).frame(width: 320)
+                VStack(alignment: .leading, spacing: 36) {
+                    TimelineView(.everyMinute) { context in
+                        FactsStrip(facts: facts(info, now: context.date))
                     }
-                    VStack(alignment: .leading, spacing: 36) {
-                        about(info)
-                        WhereToWatch(info: info, title: libraryTitle)
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .top, spacing: 48) {
+                            about(info).frame(maxWidth: 640, alignment: .leading)
+                            WhereToWatch(info: info, title: libraryTitle).frame(width: 320)
+                        }
+                        VStack(alignment: .leading, spacing: 36) {
+                            about(info)
+                            WhereToWatch(info: info, title: libraryTitle)
+                        }
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 40)
                 .padding(.top, 36)
-                .padding(.bottom, 48)
+                .id("facts")
                 .offset(y: appeared ? 0 : 28)
                 .opacity(appeared ? 1 : 0)
+
+                if !extras.videos.isEmpty {
+                    ShelfRow(title: "Trailers & Clips") {
+                        ForEach(extras.videos) { v in
+                            TrailerCard(video: v) {
+                                model.theater = TheaterItem(key: v.key, title: v.name, start: 0)
+                                model.openTrailerWindow?()
+                            }
+                        }
+                    }
+                    .padding(.top, 44)
+                    .transition(.opacity)
+                }
+                if !extras.cast.isEmpty {
+                    ShelfRow(title: "Cast") {
+                        ForEach(extras.cast) { CastCard(person: $0) }
+                    }
+                    .padding(.top, 36)
+                    .transition(.opacity)
+                }
+
+                // Room for the floating rating bar.
+                Color.clear.frame(height: libraryTitle == nil ? 48 : 110)
             }
         }
+        #if DEBUG
+        // -BLDetailScroll YES: scroll to the facts and rows, for checking without a mouse.
+        .task {
+            guard UserDefaults.standard.bool(forKey: "BLDetailScroll") else { return }
+            try? await Task.sleep(for: .seconds(5))
+            withAnimation { proxy.scrollTo("facts", anchor: .top) }
+        }
+        #endif
         .scrollEdgeEffectStyleCompat()
         .ignoresSafeArea(.container, edges: .top)
         .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > 360 } action: { _, away in scrolledAway = away }
+        .overlay(alignment: .bottom) {
+            if let t = libraryTitle {
+                RatingBar(title: t)
+                    .padding(.bottom, 20)
+                    .opacity(appeared ? 1 : 0)
+            }
+        }
+        }
+    }
+
+    /// The facts strip: critic scores (with an OMDb key), runtime and when it would end, credits
+    /// scenes, genre, certificate, seasons, money and origin. Only what's known is shown.
+    private func facts(_ info: ShowInfo, now: Date) -> [Fact] {
+        var out: [Fact] = []
+        for s in scores {
+            switch s.source {
+            case "IMDb": out.append(Fact(label: "IMDb", symbol: "film", value: s.value, suffix: s.scale))
+            case "Rotten Tomatoes": out.append(Fact(label: "Critics", symbol: "popcorn", value: s.value, help: "Rotten Tomatoes"))
+            case "Metacritic": out.append(Fact(label: "Metacritic", symbol: "m.square", value: s.value, suffix: s.scale))
+            default: break
+            }
+        }
+        if scores.isEmpty, let r = info.rating {
+            out.append(Fact(label: "TMDB", symbol: "star", value: r.formatted(.number.precision(.fractionLength(1))), suffix: "/10"))
+        }
+        let episodeMinutes = libraryTitle?.episodeRuntime ?? details?.episodeRuntime
+        if let m = info.runtime {
+            out.append(Fact(label: "Runtime", symbol: "clock", value: "\(m / 60)h \(m % 60)m"))
+            out.append(Fact(label: "Ends At", symbol: "moon.stars",
+                            value: now.addingTimeInterval(TimeInterval(m * 60)).formatted(.dateTime.hour().minute()),
+                            help: "If you start it now"))
+        } else if info.isTV, let m = episodeMinutes, m > 0 {
+            out.append(Fact(label: "Episode", symbol: "clock", value: "\(m)m"))
+            out.append(Fact(label: "Ends At", symbol: "moon.stars",
+                            value: now.addingTimeInterval(TimeInterval(m * 60)).formatted(.dateTime.hour().minute()),
+                            help: "If you start an episode now"))
+        }
+        if let scene = extras.creditsScene {
+            out.append(Fact(label: "Credits Scene", symbol: "text.append", value: scene, help: "A scene during or after the credits"))
+        }
+        if let g = info.genres.first { out.append(Fact(label: "Genre", symbol: "theatermasks", value: g)) }
+        if let c = extras.certificate { out.append(Fact(label: "Rated", symbol: "checkmark.shield", value: c)) }
+        if let n = info.seasons { out.append(Fact(label: "Seasons", symbol: "rectangle.stack", value: "\(n)")) }
+        if let b = extras.budget { out.append(Fact(label: "Budget", symbol: "dollarsign.circle", value: b.compactDollars)) }
+        if let r = extras.revenue { out.append(Fact(label: "Box Office", symbol: "chart.line.uptrend.xyaxis", value: r.compactDollars)) }
+        if let o = extras.origin { out.append(Fact(label: "Origin", symbol: "globe", value: o)) }
+        return out
     }
 
     @ViewBuilder
@@ -256,45 +383,43 @@ struct DetailPage: View {
                 .controlSize(.extraLarge)
                 .help("Opens “\(info.name)” in \(first.rawValue)")
             }
-            ForEach(platforms.dropFirst().prefix(2)) { p in
-                if let url = link(p) {
-                    Link(destination: url) {
-                        HStack(spacing: 7) {
-                            PlatformLogo(platform: p, size: 18)
-                            Text(p.rawValue)
-                        }
-                    }
-                        .buttonStyle(.bordered)
-                        .controlSize(.extraLarge)
-                        .help("Opens “\(info.name)” in \(p.rawValue)")
-                }
-            }
 
             if let t = libraryTitle {
-                StatusControl(title: t)
-                OpinionControl(title: t)
-            } else {
-                Button {
-                    guard case .preview(let r) = item else { return }
-                    busy = true
-                    Task {
-                        defer { busy = false }
-                        do {
-                            let t = try await model.add(r, spottedOn: nil, source: "search", context: context).title
-                            withAnimation(AppModel.ui) { model.detail = .title(t.persistentModelID) }
-                        } catch { self.error = error.localizedDescription }
-                    }
-                } label: {
-                    Label(busy ? "Adding…" : "Add to Library", systemImage: "plus")
+                BigStatusButton(label: t.status == .watching ? "Watching" : "Up Next",
+                                symbol: t.status == .watching ? "play.circle" : "list.bullet",
+                                selected: t.status != .watched) {
+                    withAnimation(AppModel.motion) { if t.status == .watched { t.status = .want } }
                 }
-                .buttonStyle(platforms.isEmpty ? AnyPrimitiveButtonStyle(.borderedProminent) : AnyPrimitiveButtonStyle(.bordered))
-                .controlSize(.extraLarge)
-                .disabled(busy)
+                .help(t.status == .watching ? "You're watching this" : "On your Up Next list")
+                BigStatusButton(label: "Watched", symbol: "checkmark", selected: t.status == .watched) {
+                    withAnimation(AppModel.motion) { t.status = t.status == .watched ? .want : .watched }
+                }
+                .help(t.status == .watched ? "Click to move it back to Up Next" : "Mark as watched")
+            } else {
+                BigStatusButton(label: busy ? "Adding…" : "Up Next", symbol: "plus", selected: false) { addPreview(.want) }
+                    .disabled(busy)
+                    .help("Add to your Up Next list")
+                BigStatusButton(label: "Watched", symbol: "checkmark", selected: false) { addPreview(.watched) }
+                    .disabled(busy)
+                    .help("Add to your library as watched")
             }
 
-            // "More" sits with the controls it relates to, not pushed to the far edge.
             Menu {
                 if let t = libraryTitle {
+                    Button {
+                        withAnimation(AppModel.motion) { t.status = t.status == .watching ? .want : .watching }
+                    } label: {
+                        Label(t.status == .watching ? "Stop Watching" : "Mark as Watching", systemImage: "play.circle")
+                    }
+                    Menu("Add to List") {
+                        ForEach(ListsStore.shared.lists) { list in
+                            Toggle(isOn: Binding(get: { t.isInList(list.id) }, set: { _ in t.toggleList(list.id) })) {
+                                Text(list.name)
+                            }
+                        }
+                        if !ListsStore.shared.lists.isEmpty { Divider() }
+                        Button("New List…") { askingNewList = true }
+                    }
                     Menu("Spotted On") {
                         Button("None") { t.platform = nil }
                         ForEach(Platform.allCases) { p in
@@ -308,10 +433,16 @@ struct DetailPage: View {
                     }
                     Divider()
                 }
+                ForEach(platforms.dropFirst()) { p in
+                    if let url = link(p) { Link("Open in \(p.rawValue)", destination: url) }
+                }
                 if let link = info.providers.link, let url = URL(string: link) {
                     Link("Open in JustWatch", destination: url)
                 }
                 Link("View on TMDB", destination: URL(string: "https://www.themoviedb.org/\(info.type)/\(info.tmdbID)")!)
+                if let imdb = extras.imdbID, let url = URL(string: "https://www.imdb.com/title/\(imdb)/") {
+                    Link("View on IMDb", destination: url)
+                }
                 if libraryTitle != nil {
                     Divider()
                     Button("Remove from Library…", role: .destructive) { confirmRemove = true }
@@ -324,6 +455,21 @@ struct DetailPage: View {
             .controlSize(.extraLarge)
             .fixedSize()
             .help("More")
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    /// Adds a search result to the library, as Up Next or already watched.
+    private func addPreview(_ status: WatchStatus) {
+        guard case .preview(let r) = item else { return }
+        busy = true
+        Task {
+            defer { busy = false }
+            do {
+                let t = try await model.add(r, spottedOn: nil, source: "search", context: context).title
+                if status != .want { t.status = status }
+                withAnimation(AppModel.ui) { model.detail = .title(t.persistentModelID) }
+            } catch { self.error = error.localizedDescription }
         }
     }
 
@@ -357,6 +503,8 @@ private struct Hero: View {
     let title: String
     /// True once the page has scrolled the hero out of view, so the trailer pauses.
     let scrolledAway: Bool
+    /// The page's color, which the bottom of the backdrop fades into.
+    var fade: Color = Color(nsColor: .windowBackgroundColor)
 
     @AppStorage("autoplayTrailers") private var autoplay = true
     @AppStorage("trailerMuted") private var muted = true
@@ -411,9 +559,10 @@ private struct Hero: View {
         .frame(maxWidth: .infinity)
         .clipped()
         .overlay(alignment: .bottom) {
-            LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: Color(nsColor: .windowBackgroundColor), location: 1)],
+            LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: fade.opacity(0.85), location: 0.55),
+                                   .init(color: fade, location: 1)],
                            startPoint: .top, endPoint: .bottom)
-                .frame(height: height * 0.6)
+                .frame(height: height * 0.75)
                 .allowsHitTesting(false)
         }
         .overlay(alignment: .bottomTrailing) { controls.padding(.trailing, 40).padding(.bottom, 165) }
@@ -496,6 +645,31 @@ private struct HeroButton: View {
         .onHover { h in withAnimation(AppModel.ui) { hovering = h } }
         .help(help)
         .accessibilityLabel(label ?? help)
+    }
+}
+
+/// The two big buttons under the title: Up Next and Watched. The active one is filled.
+private struct BigStatusButton: View {
+    let label: String
+    let symbol: String
+    let selected: Bool
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Label(label, systemImage: selected && symbol != "plus" ? (symbol == "checkmark" ? "checkmark" : symbol) : symbol)
+                .font(.headline)
+                .frame(minWidth: 150)
+                .padding(.vertical, 11)
+                .padding(.horizontal, 18)
+                .foregroundStyle(selected ? Color.white : Color.primary)
+                .background(Capsule().fill(selected ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.white.opacity(hovering ? 0.2 : 0.12))))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .onHover { h in withAnimation(AppModel.ui) { hovering = h } }
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 

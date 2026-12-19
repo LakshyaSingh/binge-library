@@ -12,11 +12,17 @@ struct ContentView: View {
     @FocusState private var searchFocused: Bool
     @Environment(\.openSettings) private var openSettings
     @Environment(\.undoManager) private var undoManager
+    #if DEBUG
+    /// -BLShowSidebar YES: start with the sidebar open, for checking it without a mouse.
+    @State private var columns: NavigationSplitViewVisibility = UserDefaults.standard.bool(forKey: "BLShowSidebar") ? .all : .automatic
+    #else
+    @State private var columns: NavigationSplitViewVisibility = .automatic
+    #endif
 
     var body: some View {
         @Bindable var model = model
         let covered = model.addPresented || model.detail != nil
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columns) {
             Sidebar(titles: titles)
                 .navigationSplitViewColumnWidth(min: 190, ideal: 210, max: 260)
         } detail: {
@@ -116,6 +122,14 @@ struct ContentView: View {
                 model.openDetail(.title(t.persistentModelID))
             }
             StallTest.runIfRequested(model: model, context: context)
+            // -BLImportTest "<file>,<file>" -BLImportReport <path>: run an import, write the result, quit.
+            if let files = UserDefaults.standard.string(forKey: "BLImportTest") {
+                let entries = ExternalImport.entries(from: files.split(separator: ",").map { URL(fileURLWithPath: String($0)) })
+                let summary = await ExternalImport.run(entries, model: model, context: context) { _, _ in }
+                let detail = entries.map { "\($0.title) (\($0.year.map(String.init) ?? "-")) watched=\($0.watched) stars=\($0.stars)" }.sorted().joined(separator: "\n")
+                try? "\(summary.text) notFound=\(summary.notFound)\n\(detail)".write(toFile: UserDefaults.standard.string(forKey: "BLImportReport") ?? "/dev/null", atomically: true, encoding: .utf8)
+                NSApp.terminate(nil)
+            }
             if UserDefaults.standard.bool(forKey: "BLOpenSettings") {
                 try? await Task.sleep(for: .seconds(1))
                 openSettings()
@@ -172,6 +186,11 @@ struct DropOverlay: View {
 struct Sidebar: View {
     @Environment(AppModel.self) private var model
     let titles: [Title]
+    @State private var lists = ListsStore.shared
+    @State private var creating = false
+    @State private var renaming: ListsStore.List?
+    @State private var deleting: ListsStore.List?
+    @State private var draftName = ""
 
     private var platforms: [Platform] {
         let present = Set(titles.flatMap(\.allPlatforms))
@@ -200,6 +219,27 @@ struct Sidebar: View {
                     .tag(SidebarItem.all)
             }
 
+            Section {
+                ForEach(lists.lists) { list in
+                    Label(list.name, systemImage: list.symbol)
+                        .badge(titles.filter { $0.isInList(list.id) }.count)
+                        .tag(SidebarItem.list(list.id))
+                        .contextMenu {
+                            Button("Rename…") { renaming = list; draftName = list.name }
+                            Button("Delete List…", role: .destructive) { deleting = list }
+                        }
+                }
+                .onMove { lists.move(from: $0, to: $1) }
+                Button {
+                    draftName = ""; creating = true
+                } label: {
+                    Label("New List", systemImage: "plus")
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+                .help("Make a list of your own, like “Date Night” or “Best of 2026”")
+            } header: { Text("My Lists") }
+
             if !platforms.isEmpty {
                 Section("Platforms") {
                     ForEach(platforms) { p in
@@ -211,6 +251,42 @@ struct Sidebar: View {
             }
         }
         .listStyle(.sidebar)
+        .alert("New List", isPresented: $creating) {
+            TextField("Name", text: $draftName)
+            Button("Create") {
+                let list = lists.create(draftName)
+                model.selection = .list(list.id)
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("Add titles to it from a title’s page, or by right-clicking a poster.") }
+        .alert("Rename List", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+            TextField("Name", text: $draftName)
+            Button("Rename") { if let r = renaming { lists.rename(r.id, to: draftName) }; renaming = nil }
+            Button("Cancel", role: .cancel) { renaming = nil }
+        }
+        .confirmationDialog("Delete “\(deleting?.name ?? "")”?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
+            Button("Delete List", role: .destructive) {
+                if let d = deleting {
+                    if model.selection == .list(d.id) { model.selection = .status(.want) }
+                    lists.delete(d.id, from: titles)
+                }
+                deleting = nil
+            }
+        } message: { Text("The titles stay in your library.") }
+        // "New List…" from a poster's menu or from Select mode.
+        .alert("New List", isPresented: Binding(get: { model.newListFor != nil || model.newListForSelection },
+                                                set: { if !$0 { model.newListFor = nil; model.newListForSelection = false } })) {
+            TextField("Name", text: $draftName)
+            Button("Create") {
+                let list = lists.create(draftName)
+                for t in titles where t.persistentModelID == model.newListFor
+                    || (model.newListForSelection && model.selectedTitles.contains(t.persistentModelID)) {
+                    if !t.isInList(list.id) { t.listIDs.append(list.id) }
+                }
+                draftName = ""; model.newListFor = nil; model.newListForSelection = false
+            }
+            Button("Cancel", role: .cancel) { draftName = ""; model.newListFor = nil; model.newListForSelection = false }
+        }
     }
 }
 

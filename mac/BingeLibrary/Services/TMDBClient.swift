@@ -45,6 +45,36 @@ struct TMDBDetails {
     }
 }
 
+/// The extra detail-page material that isn't stored in the library: cast, trailers and clips,
+/// certificate, money, origin, credits scenes, season lengths and the IMDb id (for critic scores).
+struct TMDBExtras {
+    struct Person: Identifiable, Hashable {
+        var id: Int
+        var name: String
+        var character: String
+        var photoURL: String?
+    }
+    struct Video: Identifiable, Hashable {
+        var key: String
+        var name: String
+        var kind: String          // "Trailer", "Teaser", "Clip", "Featurette"…
+        var date: Date?
+        var id: String { key }
+        var thumbnailURL: String { "https://i.ytimg.com/vi/\(key)/hqdefault.jpg" }
+    }
+    var cast: [Person] = []
+    var videos: [Video] = []
+    var certificate: String?
+    var budget: Int?
+    var revenue: Int?
+    var origin: String?
+    /// "During", "After", "During & After", or nil when TMDB doesn't tag one.
+    var creditsScene: String?
+    var imdbID: String?
+    /// Series: episodes in each season, by season number.
+    var seasonLengths: [Int: Int] = [:]
+}
+
 enum TMDBError: LocalizedError {
     case badKey, http(Int, String)
     var errorDescription: String? {
@@ -216,6 +246,92 @@ struct TMDBClient {
                 return TMDBDetails.NextEpisode(airDate: d, season: s, episode: n)
             } : nil,
             showStatus: type == "tv" ? r.status : nil)
+    }
+
+    private struct ExtrasRaw: Decodable {
+        var budget: Int?
+        var revenue: Int?
+        var imdbId: String?
+        var originCountry: [String]?
+        var productionCountries: [Country]?
+        var credits: Credits?
+        var videos: Videos?
+        var keywords: Keywords?
+        var releaseDates: Results<ReleaseCountry>?
+        var contentRatings: Results<Rating>?
+        var externalIds: ExternalIds?
+        var seasons: [Season]?
+
+        struct Country: Decodable { var iso31661: String? }
+        struct Credits: Decodable { var cast: [Cast]? }
+        struct Cast: Decodable { var id: Int; var name: String; var character: String?; var profilePath: String?; var order: Int? }
+        struct Videos: Decodable { var results: [Video] }
+        struct Video: Decodable { var key: String; var site: String; var type: String; var name: String?; var publishedAt: String?; var official: Bool? }
+        struct Keywords: Decodable { var keywords: [Keyword]?; var results: [Keyword]? }
+        struct Keyword: Decodable { var name: String }
+        struct Results<T: Decodable>: Decodable { var results: [T] }
+        struct ReleaseCountry: Decodable { var iso31661: String; var releaseDates: [Release] }
+        struct Release: Decodable { var certification: String?; var type: Int? }
+        struct Rating: Decodable { var iso31661: String; var rating: String? }
+        struct ExternalIds: Decodable { var imdbId: String? }
+        struct Season: Decodable { var seasonNumber: Int; var episodeCount: Int? }
+    }
+
+    /// Cast, videos, certificate, money, origin, credits scenes, season lengths and IMDb id, in one request.
+    func extras(type: String, id: Int) async throws -> TMDBExtras {
+        let tv = type == "tv"
+        let append = tv ? "credits,videos,keywords,content_ratings,external_ids" : "credits,videos,keywords,release_dates,external_ids"
+        let r: ExtrasRaw = try await get("\(type)/\(id)", ["append_to_response": append])
+        var out = TMDBExtras()
+        out.cast = (r.credits?.cast ?? []).sorted { ($0.order ?? 999) < ($1.order ?? 999) }.prefix(20).map {
+            TMDBExtras.Person(id: $0.id, name: $0.name, character: $0.character ?? "",
+                              photoURL: $0.profilePath.map { "\(Self.img)/w185\($0)" })
+        }
+        let iso = ISO8601DateFormatter()
+        let rank = ["Trailer": 0, "Teaser": 1, "Clip": 2, "Featurette": 3, "Behind the Scenes": 4]
+        out.videos = (r.videos?.results ?? [])
+            .filter { $0.site == "YouTube" && rank[$0.type] != nil }
+            .sorted { (rank[$0.type]!, $0.official == true ? 0 : 1) < (rank[$1.type]!, $1.official == true ? 0 : 1) }
+            .prefix(10)
+            .map { TMDBExtras.Video(key: $0.key, name: $0.name ?? $0.type, kind: $0.type, date: $0.publishedAt.flatMap(iso.date(from:))) }
+        if tv {
+            out.certificate = r.contentRatings?.results.first { $0.iso31661 == region }?.rating.flatMap { $0.isEmpty ? nil : $0 }
+        } else {
+            // The theatrical certificate (type 3) if there is one, else any non-empty one for the region.
+            let releases = r.releaseDates?.results.first { $0.iso31661 == region }?.releaseDates ?? []
+            out.certificate = (releases.first { $0.type == 3 && !($0.certification ?? "").isEmpty }
+                ?? releases.first { !($0.certification ?? "").isEmpty })?.certification
+        }
+        out.budget = r.budget.flatMap { $0 > 0 ? $0 : nil }
+        out.revenue = r.revenue.flatMap { $0 > 0 ? $0 : nil }
+        let code = r.originCountry?.first ?? r.productionCountries?.first?.iso31661
+        out.origin = code.flatMap { Locale.current.localizedString(forRegionCode: $0) }
+        let names = Set((r.keywords?.keywords ?? r.keywords?.results ?? []).map { $0.name.lowercased() })
+        switch (names.contains("duringcreditsstinger"), names.contains("aftercreditsstinger")) {
+        case (true, true): out.creditsScene = "During & After"
+        case (true, false): out.creditsScene = "During"
+        case (false, true): out.creditsScene = "After"
+        default: out.creditsScene = nil
+        }
+        out.imdbID = r.imdbId ?? r.externalIds?.imdbId
+        for s in r.seasons ?? [] where s.seasonNumber > 0 { out.seasonLengths[s.seasonNumber] = s.episodeCount ?? 0 }
+        return out
+    }
+
+    private struct FindResponse: Decodable { var movieResults: [Raw]; var tvResults: [Raw] }
+
+    /// The TMDB title for an IMDb id ("tt0111161"), for imports from IMDb and Letterboxd.
+    func find(imdbID: String) async throws -> TMDBResult? {
+        let r: FindResponse = try await get("find/\(imdbID)", ["external_source": "imdb_id"])
+        if let m = r.movieResults.first { return result(m, type: "movie") }
+        if let t = r.tvResults.first { return result(t, type: "tv") }
+        return nil
+    }
+
+    /// A title by TMDB id, as a search result (for imports that already carry TMDB ids, like Trakt).
+    func lookup(type: String, id: Int) async throws -> TMDBResult {
+        let r: Raw = try await get("\(type)/\(id)")
+        return result(r, type: type)
     }
 
     /// Official YouTube trailer if there is one, then any trailer, then a teaser.

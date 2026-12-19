@@ -7,6 +7,8 @@ enum SidebarItem: Hashable {
     case forYou
     case updates
     case review
+    /// One of your own lists (ListsStore id).
+    case list(String)
     case status(WatchStatus)
     case all
     case platform(Platform)
@@ -88,6 +90,8 @@ final class AppModel {
 
     var tmdbKey: String = Keychain.get("tmdb") ?? ""
     var geminiKey: String = Keychain.get("gemini") ?? ""
+    /// Optional: critic scores (IMDb, Rotten Tomatoes, Metacritic) on title pages.
+    var omdbKey: String = Keychain.get("omdb") ?? ""
     var selection: SidebarItem? = .status(.want)
     var reviewItems: [ReviewItem] = []
     var lastError: String?
@@ -124,6 +128,9 @@ final class AppModel {
 
     /// Full-screen trailer window.
     var theater: TheaterItem?
+    /// Asks the main window to name a new list for one title, or for the selected titles.
+    var newListFor: PersistentIdentifier?
+    var newListForSelection = false
     var openTrailerWindow: (() -> Void)?
 
     /// The toolbar search field: filters the library, or searches TMDB on the Add page.
@@ -170,9 +177,12 @@ final class AppModel {
         return !geminiKey.isEmpty
     }
     var tmdb: TMDBClient { TMDBClient(key: tmdbKey) }
+    var hasOMDb: Bool { !omdbKey.isEmpty }
+    var omdb: OMDbClient? { hasOMDb ? OMDbClient(key: omdbKey) : nil }
     var pendingReviewCount: Int { reviewItems.filter { $0.state == .ready }.reduce(0) { $0 + $1.selected.count } }
 
-    func saveKeys(tmdb: String? = nil, gemini: String? = nil) {
+    func saveKeys(tmdb: String? = nil, gemini: String? = nil, omdb: String? = nil) {
+        if let omdb { omdbKey = omdb.trimmingCharacters(in: .whitespacesAndNewlines); Keychain.set(omdbKey, for: "omdb") }
         if let tmdb { tmdbKey = tmdb.trimmingCharacters(in: .whitespacesAndNewlines); Keychain.set(tmdbKey, for: "tmdb") }
         if let gemini { geminiKey = gemini.trimmingCharacters(in: .whitespacesAndNewlines); Keychain.set(geminiKey, for: "gemini") }
     }

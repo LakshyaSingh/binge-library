@@ -97,6 +97,12 @@ final class Title {
     /// Series: how many seasons you've watched, counted from Season 1. A show you've watched part of
     /// is in both Watched and Up Next; when a new season comes out, a finished show is back in Up Next.
     var seasonsWatched: Int = 0
+    /// Series: episodes watched in the season after `seasonsWatched` (the one in progress).
+    var episodesIntoSeason: Int = 0
+    /// Your rating, 1–5 stars (0 = not rated). Separate from thumbs, which steer recommendations.
+    var stars: Int = 0
+    /// Your own lists this title is in (ids from ListsStore).
+    var listIDs: [String] = []
 
     init(tmdbID: Int, mediaType: String, name: String) {
         self.tmdbID = tmdbID
@@ -111,7 +117,7 @@ final class Title {
             if newValue != .watched { watchedAt = nil }
             // Marking a show Watched means every season so far; Up Next means starting from the beginning.
             if isTV && newValue == .watched { seasonsWatched = max(seasonsWatched, seasons ?? 0) }
-            if isTV && newValue == .want { seasonsWatched = 0 }
+            if isTV && newValue == .want { seasonsWatched = 0; episodesIntoSeason = 0 }
             statusRaw = newValue.rawValue
         }
     }
@@ -146,6 +152,37 @@ final class Title {
             statusRaw = WatchStatus.want.rawValue
         }
         seasonsWatched = n
+        episodesIntoSeason = 0
+    }
+
+    // MARK: Episodes
+
+    /// The next episode to watch, once you've started (nil before you have, or when you're caught up).
+    var nextEpisodeToWatch: (season: Int, episode: Int)? {
+        guard isTV, seasonsWatched > 0 || episodesIntoSeason > 0 else { return nil }
+        if let total = seasons, seasonsWatched >= total { return nil }
+        return (seasonsWatched + 1, episodesIntoSeason + 1)
+    }
+
+    /// "S2 E4" for the next episode to watch.
+    var nextEpisodeLabel: String? {
+        nextEpisodeToWatch.map { "S\($0.season) E\($0.episode)" }
+    }
+
+    /// Marks the next episode watched. Finishing a season (when its length is known) completes it.
+    func markNextEpisode(seasonLength: Int?) {
+        guard isTV else { return }
+        episodesIntoSeason += 1
+        if let length = seasonLength, length > 0, episodesIntoSeason >= length {
+            markSeasons(seasonsWatched + 1)
+        } else if status == .want {
+            statusRaw = WatchStatus.watching.rawValue
+        }
+    }
+
+    /// Steps back one episode (to undo a mis-click).
+    func unmarkLastEpisode() {
+        if episodesIntoSeason > 0 { episodesIntoSeason -= 1 }
     }
 
     /// "S1", "S1–2" for the seasons watched so far.

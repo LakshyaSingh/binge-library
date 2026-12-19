@@ -34,6 +34,25 @@ struct ForYouView: View {
         return counts
     }
 
+    /// Shows you're partway through, most recently changed first.
+    private var continueWatching: [Title] {
+        titles.filter { t in
+            t.isTV && t.status != .watched && (t.status == .watching || t.nextEpisodeToWatch != nil)
+                && (type != .movie)
+        }
+        .sorted { ($0.refreshedAt ?? $0.addedAt) > ($1.refreshedAt ?? $1.addedAt) }
+    }
+
+    /// Shows in your library with an episode airing in the next 30 days, soonest first.
+    private var airingNext: [Title] {
+        titles.filter { t in
+            guard t.isTV, type != .movie, let d = t.nextAirDate else { return false }
+            let days = AlertCenter.daysUntil(d)
+            return days >= 0 && days <= 30
+        }
+        .sorted { ($0.nextAirDate ?? .distantFuture) < ($1.nextAirDate ?? .distantFuture) }
+    }
+
     var body: some View {
         let picks = visible(recommender.picks)
         let library = Dictionary(titles.map { ("\($0.mediaType):\($0.tmdbID)", $0) }, uniquingKeysWith: { a, _ in a })
@@ -69,25 +88,47 @@ struct ForYouView: View {
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 40) {
+                        // Your own shows first: what you're in the middle of, and what's coming back.
+                        let continuing = continueWatching
+                        if !continuing.isEmpty {
+                            LibraryShelf(title: "Continue Watching", subtitle: "Pick up where you left off", titles: continuing) { t in
+                                t.nextEpisodeLabel.map { "\($0) next" } ?? t.seasonProgressText ?? "Watching"
+                            }
+                        }
+                        let airing = airingNext
+                        if !airing.isEmpty {
+                            LibraryShelf(title: "Airing Next", subtitle: "New episodes of shows in your library", titles: airing) { t in
+                                guard let d = t.nextAirDate else { return "" }
+                                let ep = t.nextSeason.flatMap { s in t.nextEpisodeNumber.map { "S\(s) E\($0)" } } ?? ""
+                                return ep + " · " + AlertCenter.dayText(d).capitalizedFirst
+                            }
+                        }
                         if !picks.isEmpty {
-                            VStack(alignment: .leading, spacing: 16) {
+                            VStack(alignment: .leading, spacing: 14) {
                                 SectionHeader(title: "Top Picks for You",
                                               subtitle: "Recommended most often across your library")
-                                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 200), spacing: 22, alignment: .top)],
-                                          alignment: .leading, spacing: 30) {
-                                    ForEach(picks.prefix(18)) { r in
-                                        RecommendationCard(rec: r, recommender: recommender, library: library)
-                                            .transition(.scale(scale: 0.85).combined(with: .opacity))
+                                // The featured row: bigger cards with a line of summary, like a shelf in a store.
+                                ScrollView(.horizontal) {
+                                    LazyHStack(alignment: .top, spacing: 22) {
+                                        ForEach(picks.prefix(18)) { r in
+                                            RecommendationCard(rec: r, recommender: recommender, library: library, showOverview: true)
+                                                .frame(width: 210)
+                                                .transition(.scale(scale: 0.85).combined(with: .opacity))
+                                        }
                                     }
+                                    .padding(.vertical, 8)
+                                    .padding(.horizontal, 24)
+                                    .animation(AppModel.motion, value: picks.prefix(18).map(\.id))
                                 }
-                                .animation(AppModel.motion, value: picks.prefix(18).map(\.id))
+                                .scrollIndicators(.never)
+                                .padding(.horizontal, -24)
                             }
                         }
                         ForEach(recommender.rows) { row in
                             let items = visible(row.items)
                             if items.count >= 3 {
                                 VStack(alignment: .leading, spacing: 14) {
-                                    SectionHeader(title: row.heading, subtitle: nil)
+                                    SectionHeader(title: row.heading, subtitle: "Picked from titles like it")
                                     ScrollView(.horizontal) {
                                         LazyHStack(alignment: .top, spacing: 18) {
                                             ForEach(items) { r in
@@ -120,13 +161,7 @@ struct ForYouView: View {
                     AddButton(pending: model.pendingReviewCount) { model.openAdd() }
                 }
                 ToolbarItem {
-                    Picker("Type", selection: $type.animation(AppModel.ui)) {
-                        ForEach(TypeFilter.allCases) { Text($0.rawValue).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                }
-                ToolbarItem {
-                    GenreFilterMenu(selection: $genre, counts: genreCounts)
+                    GenreFilterMenu(selection: $genre, counts: genreCounts, type: $type)
                 }
                 ToolbarItem {
                     Button {
@@ -170,6 +205,8 @@ private struct RecommendationCard: View {
     /// Library titles by "type:id", to list what led to this pick.
     let library: [String: Title]
     var showReason = true
+    /// The featured row shows two lines of summary under the title.
+    var showOverview = false
     @State private var hovering = false
     @State private var adding = false
     @State private var showSources = false
@@ -196,6 +233,9 @@ private struct RecommendationCard: View {
                         .offset(y: hovering && !reduceMotion ? -4 : 0)
 
                     Text(r.title).font(.headline).lineLimit(1).padding(.top, 10)
+                    if showOverview, !r.overview.isEmpty {
+                        Text(r.overview).font(.callout).foregroundStyle(.secondary).lineLimit(2).padding(.top, 2)
+                    }
                     Text("\(r.isTV ? "Series" : "Movie")\(r.year.map { " · \($0)" } ?? "")\(r.rating.map { " · ★ \($0.formatted(.number.precision(.fractionLength(1))))" } ?? "")")
                         .font(.subheadline).foregroundStyle(.secondary).lineLimit(1).padding(.top, 1)
                     if let p = recommender.platform(for: r) {
@@ -379,4 +419,43 @@ private struct SourceRowStyle: ButtonStyle {
                 .fill(.primary.opacity(configuration.isPressed ? 0.12 : hovering ? 0.07 : 0)))
             .onHover { hovering = $0 }
     }
+}
+
+
+/// A row of titles from your own library (Continue Watching, Airing Next), with a line under each.
+private struct LibraryShelf: View {
+    let title: String
+    let subtitle: String
+    let titles: [Title]
+    let caption: (Title) -> String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SectionHeader(title: title, subtitle: subtitle)
+            ScrollView(.horizontal) {
+                LazyHStack(alignment: .top, spacing: 18) {
+                    ForEach(titles) { t in
+                        DetailOpener(item: .title(t.persistentModelID), accessibilityLabel: "\(t.name), \(caption(t))") {
+                            VStack(alignment: .leading, spacing: 0) {
+                                PosterImage(url: t.posterURL, title: t.name)
+                                    .shadow(color: .black.opacity(0.14), radius: 8, y: 5)
+                                Text(t.name).font(.headline).lineLimit(1).padding(.top, 10)
+                                Text(caption(t)).font(.subheadline).foregroundStyle(.secondary).lineLimit(1).padding(.top, 1)
+                            }
+                        }
+                        .frame(width: 150)
+                    }
+                }
+                .padding(.vertical, 8)
+                .padding(.horizontal, 24)
+            }
+            .scrollIndicators(.never)
+            .padding(.horizontal, -24)
+        }
+    }
+}
+
+extension String {
+    /// "tomorrow" → "Tomorrow"
+    var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
 }
