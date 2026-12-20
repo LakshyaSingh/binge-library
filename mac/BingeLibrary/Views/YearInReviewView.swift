@@ -1,6 +1,5 @@
 import SwiftUI
 import SwiftData
-import Charts
 
 /// Everything Year in Review shows for one year, worked out from the library.
 struct YearStats {
@@ -10,11 +9,13 @@ struct YearStats {
     let minutes: Int
     let hoursAreEstimate: Bool
     let topGenres: [(Genre, Int)]
+    /// The top genre's three best-rated titles, for its panel.
+    let topGenreTitles: [Title]
     let topServices: [(Platform, Int)]
-    let bestRated: [Title]
-    let liked: [Title]
+    /// Your ten favorites: thumbs up first, then everything else you watched, by rating.
+    let top10: [Title]
     let biggestBinge: Title?
-    let monthly: [(month: Int, added: Int, watched: Int)]
+    let monthly: [(month: Int, added: [Title], watched: [Title])]
     let fromScreenshots: Int, fromSearch: Int, fromForYou: Int, fromAgents: Int
 
     var hours: Int { Int((Double(minutes) / 60).rounded()) }
@@ -66,19 +67,28 @@ struct YearStats {
         for t in genreSource { for g in Genre.groups(names: t.genres) { genres[g, default: 0] += 1 } }
         topGenres = genres.sorted { $0.value == $1.value ? $0.key.rawValue < $1.key.rawValue : $0.value > $1.value }.prefix(5).map { ($0.key, $0.value) }
 
+        if let g = topGenres.first?.0 {
+            topGenreTitles = Array(genreSource.filter { Genre.groups(names: $0.genres).contains(g) && $0.posterURL != nil }
+                .sorted { ($0.rating ?? 0) > ($1.rating ?? 0) }.prefix(3))
+        } else {
+            topGenreTitles = []
+        }
+
         var services: [Platform: Int] = [:]
         for t in added { if let p = t.watchPlatforms.first { services[p, default: 0] += 1 } }
         topServices = services.sorted { $0.value > $1.value }.prefix(4).map { ($0.key, $0.value) }
 
-        bestRated = Array(watched.filter { $0.rating != nil }.sorted { ($0.rating ?? 0) > ($1.rating ?? 0) }.prefix(6))
-        liked = Array((watched + added).filter { $0.opinion == .liked }.reduce(into: [Title]()) { list, t in
-            if !list.contains(where: { $0 === t }) { list.append(t) }
-        }.prefix(8))
+        let favorites = watched.filter { $0.opinion == .liked } + added.filter { $0.opinion == .liked && $0.watchedDate == nil }
+        let rest = watched.filter { $0.opinion != .liked && $0.opinion != .disliked }
+        var seen = Set<ObjectIdentifier>()
+        top10 = (favorites.sorted { ($0.rating ?? 0) > ($1.rating ?? 0) } + rest.sorted { ($0.rating ?? 0) > ($1.rating ?? 0) })
+            .filter { seen.insert(ObjectIdentifier($0)).inserted }
+            .prefix(10).map { $0 }
         biggestBinge = watched.filter(\.isTV).max { ($0.totalMinutes ?? 0) < ($1.totalMinutes ?? 0) }
 
         monthly = (1...12).map { m in
-            (m, added.filter { cal.component(.month, from: $0.addedAt) == m }.count,
-             watched.filter { $0.watchedDate.map { cal.component(.month, from: $0) == m } ?? false }.count)
+            (m, added.filter { cal.component(.month, from: $0.addedAt) == m },
+             watched.filter { $0.watchedDate.map { cal.component(.month, from: $0) == m } ?? false })
         }
         fromScreenshots = added.filter { $0.source == "screenshot" }.count
         fromSearch = added.filter { $0.source == "search" }.count
@@ -120,32 +130,33 @@ struct YearInReviewView: View {
             } else {
                 ScrollViewReader { reader in
                 ScrollView {
-                    VStack(spacing: 22) {
+                    VStack(alignment: .leading, spacing: 44) {
                         hero(stats)
-                        statTiles(stats)
-                        HStack(alignment: .top, spacing: 22) {
-                            genresCard(stats)
-                            servicesCard(stats)
+                        headlineNumbers(stats)
+                        if let binge = stats.biggestBinge { BingePanel(title: binge, share: stats.minutes).id("binge") }
+                        HStack(alignment: .top, spacing: 20) {
+                            if !stats.topGenres.isEmpty { genrePanel(stats) }
+                            if !stats.topServices.isEmpty { servicePanel(stats) }
                         }
-                        if !stats.bestRated.isEmpty { posterRow("Highest rated you watched", stats.bestRated) }
-                        monthsCard(stats)
-                        HStack(alignment: .top, spacing: 22) {
-                            if let binge = stats.biggestBinge { bingeCard(binge) }
-                            sourcesCard(stats)
-                        }
-                        if !stats.liked.isEmpty { posterRow("Your thumbs up", stats.liked) }
+                        if !stats.top10.isEmpty { top10Row(stats) }
+                        monthsStrip(stats)
+                        sourcesRow(stats)
                         Text(footnote(stats))
                             .font(.caption).foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .id("bottom")
                     }
-                    .padding(28)
-                    .frame(maxWidth: 1040)
-                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, 40)
+                    .padding(.vertical, 28)
+                    .frame(maxWidth: 1500, alignment: .leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 #if DEBUG
                 .task {
-                    if UserDefaults.standard.bool(forKey: "BLReviewBottom") { try? await Task.sleep(for: .seconds(6)); withAnimation { reader.scrollTo("bottom", anchor: .bottom) } }
+                    if let to = UserDefaults.standard.string(forKey: "BLReviewScroll") {
+                        try? await Task.sleep(for: .seconds(6))
+                        reader.scrollTo(to, anchor: to == "bottom" ? .bottom : .top)
+                    }
                 }
                 #endif
                 }
@@ -200,23 +211,25 @@ struct YearInReviewView: View {
                         .clipped()
                 }
             }
-            .frame(height: 320)
+            .frame(height: 360)
             .overlay(LinearGradient(stops: [.init(color: .black.opacity(0.05), location: 0),
                                             .init(color: .black.opacity(0.55), location: 0.45),
                                             .init(color: .black.opacity(0.9), location: 1)],
                                     startPoint: .top, endPoint: .bottom))
+            .overlay(LinearGradient(colors: [Color.brandDeep.opacity(0.55), .clear], startPoint: .bottomLeading, endPoint: .center)
+                .blendMode(.plusLighter).opacity(0.6))
 
             VStack(alignment: .leading, spacing: 10) {
                 Text("Your \(String(s.year)) in Binge Library")
                     .font(.title3.weight(.semibold)).foregroundStyle(.white.opacity(0.9))
                     .shadow(color: .black.opacity(0.5), radius: 6, y: 1)
                 Label(p.name, systemImage: p.symbol)
-                    .font(.system(size: 44, weight: .heavy)).tracking(-1)
+                    .font(.system(size: 54, weight: .heavy)).tracking(-1.4)
                     .shadow(color: .black.opacity(0.4), radius: 8, y: 2)
                     .foregroundStyle(.white)
                 Text(p.line).font(.title3).foregroundStyle(.white.opacity(0.85))
             }
-            .padding(28)
+            .padding(34)
             .offset(y: shown || reduceMotion ? 0 : 20)
             .opacity(shown ? 1 : 0)
         }
@@ -225,152 +238,255 @@ struct YearInReviewView: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func statTiles(_ s: YearStats) -> some View {
-        HStack(spacing: 16) {
-            tile(value: s.hours, label: s.hoursAreEstimate ? "estimated hours watched" : "hours watched", symbol: "clock.fill", tint: .orange)
-            tile(value: s.watched.count, label: "titles watched", symbol: "checkmark.circle.fill", tint: .green)
-            tile(value: s.added.count, label: "added to your list", symbol: "plus.circle.fill", tint: .blue)
-            tile(value: s.series, label: s.series == 1 ? "series finished" : "series finished", symbol: "tv.fill", tint: .purple)
-            tile(value: s.movies, label: s.movies == 1 ? "movie watched" : "movies watched", symbol: "film.fill", tint: .pink)
+    /// The year's big number, large, with what it adds up to; the rest as smaller lines beside it.
+    private func headlineNumbers(_ s: YearStats) -> some View {
+        HStack(alignment: .bottom, spacing: 48) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(s.hoursAreEstimate ? "About" : "You watched").font(.title3.weight(.semibold)).foregroundStyle(.secondary)
+                Text("\(shown ? s.hours : 0)")
+                    .font(.system(size: 96, weight: .heavy, design: .rounded)).tracking(-2)
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+                    .foregroundStyle(LinearGradient(colors: [.brand, .brandDeep], startPoint: .topLeading, endPoint: .bottomTrailing))
+                Text("hours of TV and movies").font(.title2.weight(.semibold))
+                if let days = Self.daysLine(s.hours) {
+                    Text(days).font(.title3).foregroundStyle(.secondary).padding(.top, 2)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            VStack(alignment: .leading, spacing: 14) {
+                numberLine(s.watched.count, s.watched.count == 1 ? "title watched" : "titles watched", "checkmark.circle.fill")
+                numberLine(s.series, s.series == 1 ? "series finished" : "series finished", "tv.fill")
+                numberLine(s.movies, s.movies == 1 ? "movie watched" : "movies watched", "film.fill")
+                numberLine(s.added.count, "added to your library", "plus.circle.fill")
+            }
+            .padding(.bottom, 6)
+            Spacer(minLength: 0)
         }
     }
 
-    private func tile(value: Int, label: String, symbol: String, tint: Color) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Image(systemName: symbol).font(.title3).foregroundStyle(tint)
-            Text("\(shown ? value : 0)")
-                .font(.system(size: 38, weight: .bold, design: .rounded))
-                .contentTransition(.numericText())
+    /// One total: icon, number, then its label right after it, so nothing waits on a wider number.
+    private func numberLine(_ n: Int, _ label: String, _ symbol: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: symbol).foregroundStyle(Color.brand).font(.title3)
+            Text("\(shown ? n : 0)")
+                .font(.system(size: 30, weight: .bold, design: .rounded))
                 .monospacedDigit()
-            Text(label).font(.callout).foregroundStyle(.secondary).lineLimit(2, reservesSpace: true)
+                .contentTransition(.numericText())
+            Text(label).font(.title3).foregroundStyle(.secondary)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.background.secondary))
         .accessibilityElement(children: .combine)
     }
 
-    private func card<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(title).font(.title3.bold())
-            content()
-        }
-        .frame(maxWidth: .infinity, alignment: .topLeading)
-        .padding(20)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.background.secondary))
+    /// "That's 42 days, around the clock." for a human sense of the hours.
+    static func daysLine(_ hours: Int) -> String? {
+        guard hours >= 24 else { return nil }
+        let days = Int((Double(hours) / 24).rounded())
+        return "That’s \(days) day\(days == 1 ? "" : "s") of watching, around the clock."
     }
 
-    private func genresCard(_ s: YearStats) -> some View {
-        card(s.watched.isEmpty ? "Top genres you added" : "Top genres you watched") {
-            let top = s.topGenres.first?.1 ?? 1
-            ForEach(Array(s.topGenres.enumerated()), id: \.offset) { i, item in
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        Label(item.0.rawValue, systemImage: item.0.symbol).font(i == 0 ? .headline : .body)
+    private func sectionTitle(_ text: String) -> some View {
+        Text(text).font(.title2.bold())
+    }
+
+    /// Your top genre, large, on a coral panel with the runners-up under it.
+    private func genrePanel(_ s: YearStats) -> some View {
+        let top = s.topGenres[0]
+        return VStack(alignment: .leading, spacing: 14) {
+            Text(s.watched.isEmpty ? "Your top genre added" : "Your top genre").font(.headline).foregroundStyle(.white.opacity(0.85))
+            Text(top.0.rawValue)
+                .font(.system(size: 44, weight: .heavy)).tracking(-0.9)
+            Text("\(top.1) title\(top.1 == 1 ? "" : "s")").font(.title3.weight(.semibold)).foregroundStyle(.white.opacity(0.85))
+            Spacer(minLength: 8)
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(Array(s.topGenres.dropFirst().enumerated()), id: \.offset) { i, item in
+                    HStack(spacing: 10) {
+                        Text("\(i + 2)").font(.headline).monospacedDigit().frame(width: 18, alignment: .leading).foregroundStyle(.white.opacity(0.7))
+                        Label(item.0.rawValue, systemImage: item.0.symbol).font(.body.weight(.medium))
                         Spacer()
-                        Text("\(item.1)").foregroundStyle(.secondary).monospacedDigit()
+                        GeometryReader { geo in
+                            Capsule().fill(.white.opacity(0.85))
+                                .frame(width: max(6, geo.size.width * CGFloat(item.1) / CGFloat(top.1) * (shown ? 1 : 0)))
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .frame(width: 110, height: 6)
+                        Text("\(item.1)").monospacedDigit().foregroundStyle(.white.opacity(0.8)).frame(width: 30, alignment: .trailing)
                     }
-                    GeometryReader { geo in
-                        Capsule().fill(Color.accentColor.opacity(i == 0 ? 1 : 0.45))
-                            .frame(width: max(6, geo.size.width * CGFloat(item.1) / CGFloat(top) * (shown ? 1 : 0)))
-                    }
-                    .frame(height: 6)
                 }
             }
         }
+        .foregroundStyle(.white)
+        .padding(26)
+        .frame(maxWidth: .infinity, minHeight: 340, alignment: .topLeading)
+        .background(LinearGradient(colors: [.brand, .brandDeep], startPoint: .topLeading, endPoint: .bottomTrailing))
+        // The genre's own favorites, fanned in the corner: what "Drama" meant this year.
+        .overlay(alignment: .topTrailing) {
+            ZStack {
+                ForEach(Array(s.topGenreTitles.enumerated().reversed()), id: \.offset) { i, t in
+                    PosterImage(url: t.posterURL?.tmdbSize("w342"), title: t.name, cornerRadius: 10, maxPixel: 300)
+                        .frame(width: 92)
+                        .shadow(color: .black.opacity(0.3), radius: 10, y: 6)
+                        .rotationEffect(.degrees(Double(i - 1) * 9), anchor: .bottom)
+                        .offset(x: CGFloat(i - 1) * 34, y: i == 1 ? -6 : 4)
+                }
+            }
+            .padding(.top, 30)
+            .padding(.trailing, 60)
+            .accessibilityHidden(true)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .accessibilityElement(children: .combine)
     }
 
-    private func servicesCard(_ s: YearStats) -> some View {
-        card("Where your titles stream") {
-            if s.topServices.isEmpty {
-                Text("No streaming info yet.").foregroundStyle(.secondary)
+    /// Your top service, on its own color, with the others under it.
+    private func servicePanel(_ s: YearStats) -> some View {
+        let top = s.topServices[0]
+        let base = top.0 == .appleTV || top.0 == .peacock ? Color(white: 0.16) : top.0.color
+        return VStack(alignment: .leading, spacing: 14) {
+            Text("Your top service").font(.headline).foregroundStyle(.white.opacity(0.85))
+            HStack(spacing: 14) {
+                PlatformLogo(platform: top.0, size: 48)
+                Text(top.0.rawValue).font(.system(size: 40, weight: .heavy)).tracking(-0.8)
             }
-            ForEach(Array(s.topServices.enumerated()), id: \.offset) { i, item in
-                HStack(spacing: 12) {
-                    PlatformLogo(platform: item.0, size: i == 0 ? 40 : 28)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(item.0.rawValue).font(i == 0 ? .headline : .body)
-                        if i == 0 { Text("Your top service").font(.caption).foregroundStyle(.secondary) }
+            Text("\(top.1) of your titles stream there").font(.title3.weight(.semibold)).foregroundStyle(.white.opacity(0.85))
+            Spacer(minLength: 8)
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(Array(s.topServices.dropFirst().enumerated()), id: \.offset) { i, item in
+                    HStack(spacing: 10) {
+                        Text("\(i + 2)").font(.headline).monospacedDigit().frame(width: 18, alignment: .leading).foregroundStyle(.white.opacity(0.7))
+                        PlatformLogo(platform: item.0, size: 24)
+                        Text(item.0.rawValue).font(.body.weight(.medium))
+                        Spacer()
+                        Text("\(item.1) title\(item.1 == 1 ? "" : "s")").monospacedDigit().foregroundStyle(.white.opacity(0.8))
                     }
-                    Spacer()
-                    Text("\(item.1) title\(item.1 == 1 ? "" : "s")").foregroundStyle(.secondary).monospacedDigit()
                 }
             }
         }
+        .foregroundStyle(.white)
+        .padding(26)
+        .frame(maxWidth: .infinity, minHeight: 340, alignment: .topLeading)
+        .background(LinearGradient(colors: [base, base.mix(with: .black, by: 0.55)], startPoint: .topLeading, endPoint: .bottomTrailing))
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .accessibilityElement(children: .combine)
     }
 
-    private func posterRow(_ title: String, _ list: [Title]) -> some View {
-        card(title) {
-            HStack(alignment: .top, spacing: 14) {
-                ForEach(list) { t in
-                    DetailOpener(item: .title(t.persistentModelID), accessibilityLabel: t.accessibilityDescription) {
-                        VStack(alignment: .leading, spacing: 6) {
-                            PosterImage(url: t.posterURL, title: t.name)
-                            Text(t.name).font(.callout.weight(.medium)).lineLimit(1)
-                            if let r = t.rating {
-                                Label(r.formatted(.number.precision(.fractionLength(1))), systemImage: "star.fill")
+    /// Your ten favorites, ranked, with big numbers beside the posters.
+    private func top10Row(_ s: YearStats) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            sectionTitle("Your Top \(s.top10.count)")
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .bottom, spacing: 22) {
+                    ForEach(Array(s.top10.enumerated()), id: \.element.persistentModelID) { i, t in
+                        DetailOpener(item: .title(t.persistentModelID), accessibilityLabel: "Number \(i + 1), \(t.accessibilityDescription)") {
+                            VStack(alignment: .leading, spacing: 6) {
+                                // The rank sits beside the poster, its foot level with the poster's.
+                                HStack(alignment: .bottom, spacing: -16) {
+                                    Text("\(i + 1)")
+                                        .font(.system(size: 120, weight: .heavy, design: .rounded)).tracking(-6)
+                                        .foregroundStyle(LinearGradient(colors: [.brand, .brandDeep.opacity(0.5)], startPoint: .top, endPoint: .bottom))
+                                        .frame(height: 100, alignment: .bottom)
+                                        .padding(.bottom, -14)
+                                    PosterImage(url: t.posterURL, title: t.name)
+                                        .frame(width: 130)
+                                        .shadow(color: .black.opacity(0.35), radius: 10, y: 5)
+                                }
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(t.name).font(.callout.weight(.medium)).lineLimit(1)
+                                    HStack(spacing: 8) {
+                                        if t.opinion == .liked { Image(systemName: "hand.thumbsup.fill").foregroundStyle(Color.brand) }
+                                        if let r = t.rating {
+                                            Label(r.formatted(.number.precision(.fractionLength(1))), systemImage: "star.fill")
+                                        }
+                                    }
                                     .font(.caption).foregroundStyle(.secondary)
+                                }
+                                .frame(width: 130, alignment: .leading)
+                                .frame(maxWidth: .infinity, alignment: .trailing)
+                            }
+                            .fixedSize()
+                        }
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+            .scrollClipDisabled()
+        }
+    }
+
+    /// Each month with activity: what you added and watched, as a strip of posters.
+    private func monthsStrip(_ s: YearStats) -> some View {
+        let active = s.monthly.filter { !$0.added.isEmpty || !$0.watched.isEmpty }
+        return VStack(alignment: .leading, spacing: 14) {
+            sectionTitle("Your year, month by month")
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(active.enumerated()), id: \.element.month) { i, m in
+                    if i > 0 { Divider().padding(.vertical, 14) }
+                    HStack(alignment: .center, spacing: 24) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(Calendar.current.monthSymbols[m.month - 1]).font(.title2.bold())
+                            if !m.watched.isEmpty {
+                                Label("\(m.watched.count) watched", systemImage: "checkmark.circle.fill")
+                                    .foregroundStyle(Color.brand)
+                            }
+                            Label("\(m.added.count) added", systemImage: "plus.circle")
+                                .foregroundStyle(.secondary)
+                        }
+                        .font(.callout.weight(.medium))
+                        .frame(width: 150, alignment: .leading)
+                        // Watched first, then the rest of what was added, newest first.
+                        let posters = (m.watched + m.added.filter { t in !m.watched.contains { $0 === t } }).prefix(24)
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(Array(posters)) { t in
+                                    DetailOpener(item: .title(t.persistentModelID), accessibilityLabel: t.accessibilityDescription) {
+                                        PosterImage(url: t.posterURL?.tmdbSize("w185"), title: t.name, cornerRadius: 6, maxPixel: 200)
+                                            .frame(width: 62)
+                                            .opacity(m.watched.contains { $0 === t } ? 1 : 0.55)
+                                    }
+                                }
+                                if m.added.count + m.watched.count > posters.count {
+                                    Text("+\(m.added.count + m.watched.count - posters.count)")
+                                        .font(.headline).foregroundStyle(.secondary)
+                                        .frame(width: 62, height: 93)
+                                        .background(RoundedRectangle(cornerRadius: 6).fill(.quaternary))
+                                }
                             }
                         }
-                    }
-                    .frame(maxWidth: 140)
-                }
-                Spacer(minLength: 0)
-            }
-        }
-    }
-
-    private func monthsCard(_ s: YearStats) -> some View {
-        card("Month by month") {
-            Chart {
-                ForEach(s.monthly, id: \.month) { m in
-                    BarMark(x: .value("Month", Self.monthName(m.month)), y: .value("Titles", shown ? m.added : 0))
-                        .foregroundStyle(by: .value("Kind", "Added"))
-                        .position(by: .value("Kind", "Added"))
-                    BarMark(x: .value("Month", Self.monthName(m.month)), y: .value("Titles", shown ? m.watched : 0))
-                        .foregroundStyle(by: .value("Kind", "Watched"))
-                        .position(by: .value("Kind", "Watched"))
-                }
-            }
-            .chartForegroundStyleScale(["Added": Color.accentColor, "Watched": Color.green])
-            .chartXScale(domain: (1...12).map(Self.monthName))
-            .frame(height: 200)
-            .accessibilityLabel("Titles added and watched each month")
-        }
-    }
-
-    private func bingeCard(_ t: Title) -> some View {
-        card("Biggest binge") {
-            DetailOpener(item: .title(t.persistentModelID), accessibilityLabel: t.accessibilityDescription) {
-                HStack(alignment: .top, spacing: 14) {
-                    PosterImage(url: t.posterURL, title: t.name).frame(width: 90)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(t.name).font(.headline)
-                        if let n = t.episodeCount { Text("\(n) episodes").foregroundStyle(.secondary) }
-                        if let m = t.totalMinutes {
-                            Text("About \(Int((Double(m) / 60).rounded())) hours").font(.title2.bold()).padding(.top, 4)
-                        }
+                        .scrollClipDisabled()
                     }
                 }
             }
+            .padding(22)
+            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(.background.secondary))
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .id("months")
         }
     }
 
-    private func sourcesCard(_ s: YearStats) -> some View {
-        card("How you added titles") {
-            sourceRow("From screenshots", s.fromScreenshots, "photo.on.rectangle.angled")
-            sourceRow("From search", s.fromSearch, "magnifyingglass")
-            sourceRow("From For You", s.fromForYou, "sparkles")
-            if s.fromAgents > 0 { sourceRow("By your AI agents", s.fromAgents, "cpu") }
+    /// How titles got into the library, as four big numbers.
+    private func sourcesRow(_ s: YearStats) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            sectionTitle("How you added titles")
+            HStack(alignment: .top, spacing: 0) {
+                sourceItem("From screenshots", s.fromScreenshots, "photo.on.rectangle.angled")
+                sourceItem("From search", s.fromSearch, "magnifyingglass")
+                sourceItem("From For You", s.fromForYou, "sparkles")
+                if s.fromAgents > 0 { sourceItem("By your AI agents", s.fromAgents, "cpu") }
+            }
         }
     }
 
-    private func sourceRow(_ label: String, _ n: Int, _ symbol: String) -> some View {
-        HStack {
-            Label(label, systemImage: symbol)
-            Spacer()
-            Text("\(n)").font(.headline).monospacedDigit()
+    private func sourceItem(_ label: String, _ n: Int, _ symbol: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Image(systemName: symbol).font(.title2).foregroundStyle(Color.brand)
+            Text("\(shown ? n : 0)")
+                .font(.system(size: 40, weight: .bold, design: .rounded))
+                .monospacedDigit()
+                .contentTransition(.numericText())
+            Text(label).font(.callout).foregroundStyle(.secondary)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 
     private func footnote(_ s: YearStats) -> String {
@@ -379,8 +495,6 @@ struct YearInReviewView: View {
         parts.append("Titles marked Watched before watch dates were recorded (November 2026) count in the year they were added.")
         return parts.joined(separator: " ")
     }
-
-    private static func monthName(_ m: Int) -> String { Calendar.current.shortMonthSymbols[m - 1] }
 
     // MARK: Data
 
@@ -416,6 +530,9 @@ private struct ShareCard: View {
             Label(p.name, systemImage: p.symbol).font(.system(size: 40, weight: .heavy)).foregroundStyle(.white)
             Text(p.line).font(.system(size: 18)).foregroundStyle(.white.opacity(0.85))
             Spacer()
+            if let days = YearInReviewView.daysLine(stats.hours) {
+                Text(days).font(.system(size: 16, weight: .medium)).foregroundStyle(.white.opacity(0.8))
+            }
             HStack(spacing: 28) {
                 big("\(stats.hours)", "hours")
                 big("\(stats.watched.count)", "watched")
@@ -430,14 +547,83 @@ private struct ShareCard: View {
         }
         .padding(36)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(LinearGradient(colors: [Color(red: 0.04, green: 0.52, blue: 1), Color(red: 0.55, green: 0.2, blue: 0.85), Color(red: 1, green: 0.27, blue: 0.23)],
-                                   startPoint: .topLeading, endPoint: .bottomTrailing))
+        .background(
+            ZStack {
+                LinearGradient(colors: [Color.brand, Color.brandDeep, Color(red: 0.25, green: 0.05, blue: 0.1)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+                Image(systemName: p.symbol)
+                    .font(.system(size: 300, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.08))
+                    .offset(x: 150, y: 40)
+            }
+            .clipped()
+        )
     }
 
     private func big(_ value: String, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(value).font(.system(size: 48, weight: .bold, design: .rounded)).foregroundStyle(.white)
             Text(label).font(.system(size: 16, weight: .medium)).foregroundStyle(.white.opacity(0.8))
+        }
+    }
+}
+
+/// Your biggest binge, as wide as the page: its backdrop tinted to its artwork.
+private struct BingePanel: View {
+    let title: Title
+    /// All minutes watched this year, to say what share the binge was.
+    let share: Int
+    @State private var tint: Color?
+
+    var body: some View {
+        let fade = tint ?? Color(white: 0.12)
+        DetailOpener(item: .title(title.persistentModelID), accessibilityLabel: "Your biggest binge, \(title.accessibilityDescription)") {
+            ZStack(alignment: .leading) {
+                Color(white: 0.12)
+                    .overlay {
+                        RemoteImage(title.backdropURL?.tmdbSize("w1280") ?? title.posterURL, maxPixel: 1600)
+                            .aspectRatio(contentMode: .fill)
+                    }
+                    .clipped()
+                    .overlay(LinearGradient(stops: [.init(color: fade, location: 0), .init(color: fade.opacity(0.75), location: 0.4), .init(color: .clear, location: 0.85)],
+                                            startPoint: .leading, endPoint: .trailing))
+                HStack(alignment: .center, spacing: 26) {
+                    PosterImage(url: title.posterURL, title: title.name, cornerRadius: 12, maxPixel: 500)
+                        .frame(width: 150)
+                        .shadow(color: .black.opacity(0.4), radius: 18, y: 10)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Your biggest binge").font(.headline).foregroundStyle(.white.opacity(0.8))
+                        Text(title.name).font(.system(size: 46, weight: .heavy)).tracking(-1).lineLimit(2)
+                        HStack(alignment: .firstTextBaseline, spacing: 26) {
+                            if let n = title.episodeCount { stat("\(n)", "episodes") }
+                            if let m = title.totalMinutes { stat("\(Int((Double(m) / 60).rounded()))", "hours") }
+                            if let m = title.totalMinutes, share > 0 {
+                                stat("\(Int((Double(m) / Double(share) * 100).rounded()))%", "of your year")
+                            }
+                        }
+                        .padding(.top, 6)
+                    }
+                    .foregroundStyle(.white)
+                    Spacer(minLength: 0)
+                }
+                .padding(32)
+            }
+            .frame(height: 320)
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .environment(\.colorScheme, .dark)
+        }
+        .task(id: title.persistentModelID) {
+            if let c = await ArtworkTint.color(for: title.posterURL?.tmdbSize("w185")) {
+                withAnimation(.easeInOut(duration: 0.5)) { tint = c }
+            }
+        }
+    }
+
+    /// A number and its label on one baseline: "170 episodes".
+    private func stat(_ value: String, _ label: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text(value).font(.system(size: 32, weight: .bold, design: .rounded)).monospacedDigit()
+            Text(label).font(.title3.weight(.medium)).foregroundStyle(.white.opacity(0.75))
         }
     }
 }

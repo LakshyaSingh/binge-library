@@ -1,6 +1,7 @@
 import SwiftUI
 import SwiftData
 import UniformTypeIdentifiers
+import AppKit
 
 struct ContentView: View {
     @Environment(AppModel.self) private var model
@@ -86,6 +87,15 @@ struct ContentView: View {
         }
         .onChange(of: appearance, initial: true) { appearance.apply() }
         .onChange(of: model.focusSearchRequest) { searchFocused = true }
+        // macOS puts the toolbar's search field in focus when the window opens, and nothing in the
+        // page takes focus from it when clicked. Start unfocused, and let a click elsewhere end typing.
+        .onAppear {
+            SearchFocus.installReleaser()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                searchFocused = false
+                SearchFocus.release(in: NSApp.keyWindow)
+            }
+        }
         .onChange(of: model.librarySearch) { _, text in
             // Searching from For You searches the whole library.
             if model.selection == .forYou && !text.isEmpty { model.selection = .all }
@@ -302,5 +312,39 @@ struct SetupView: View {
             SettingsLink { Text("Open Settings…") }
                 .buttonStyle(.borderedProminent)
         }
+    }
+}
+
+
+/// Ends typing in the toolbar search field when you click anywhere that isn't a text field.
+@MainActor
+enum SearchFocus {
+    private static var monitor: Any?
+
+    static func installReleaser() {
+        guard monitor == nil else { return }
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { event in
+            guard let window = event.window, isSearching(window) else { return event }
+            // The whole window, toolbar included, so clicks in the search field itself are kept.
+            let root = window.contentView?.superview ?? window.contentView
+            var view = root?.hitTest(event.locationInWindow)
+            while let v = view {
+                if v is NSTextField || v is NSTextView { return event }
+                view = v.superview
+            }
+            window.makeFirstResponder(nil)
+            return event
+        }
+    }
+
+    static func release(in window: NSWindow?) {
+        guard let window, isSearching(window) else { return }
+        window.makeFirstResponder(nil)
+    }
+
+    /// True while the search field is the one being typed in.
+    private static func isSearching(_ window: NSWindow) -> Bool {
+        guard let editor = window.firstResponder as? NSTextView, editor.isFieldEditor else { return false }
+        return editor.delegate is NSSearchField
     }
 }

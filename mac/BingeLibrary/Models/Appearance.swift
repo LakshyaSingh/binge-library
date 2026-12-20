@@ -26,3 +26,10 @@ enum AppearanceMode: String, CaseIterable, Identifiable {
         }
     }
 }
+
+extension Color {
+    /// The app's coral, from the icon: used for highlights on Updates and Year in Review.
+    static let brand = Color(red: 1, green: 0.353, blue: 0.322)
+    /// The icon's deeper raspberry, for gradients with `brand`.
+    static let brandDeep = Color(red: 0.91, green: 0.204, blue: 0.29)
+}
