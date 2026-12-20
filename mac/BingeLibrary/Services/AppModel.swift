@@ -88,7 +88,12 @@ enum AddOutcome {
 final class AppModel {
     static let shared = AppModel()
 
+    #if DEBUG
+    /// -BLNoKey YES: act as if no TMDB key is saved, to see the first-run screens. Never writes.
+    var tmdbKey: String = UserDefaults.standard.bool(forKey: "BLNoKey") ? "" : (Keychain.get("tmdb") ?? "")
+    #else
     var tmdbKey: String = Keychain.get("tmdb") ?? ""
+    #endif
     var geminiKey: String = Keychain.get("gemini") ?? ""
     /// Optional: critic scores (IMDb, Rotten Tomatoes, Metacritic) on title pages.
     var omdbKey: String = Keychain.get("omdb") ?? ""

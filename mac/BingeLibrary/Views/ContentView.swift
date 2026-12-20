@@ -20,10 +20,52 @@ struct ContentView: View {
     @State private var columns: NavigationSplitViewVisibility = .automatic
     #endif
 
+    /// First run: the welcome flow, for people who haven't connected TMDB yet.
+    @AppStorage("onboarded") private var onboarded = false
+    @State private var showOnboarding: Bool = {
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "BLOnboarding") { return true }
+        #endif
+        return !UserDefaults.standard.bool(forKey: "onboarded") && (Keychain.get("tmdb") ?? "").isEmpty
+    }()
+
     var body: some View {
+        ZStack {
+            if showOnboarding {
+                OnboardingView(finish: finishOnboarding, startPage: Self.debugOnboardingPage)
+                    .transition(.opacity.combined(with: .scale(scale: 1.04)))
+                    .zIndex(1)
+            } else {
+                library
+                    .transition(.opacity)
+            }
+        }
+        .onAppear {
+            // Anyone who already has a key has set the app up; don't show them the welcome.
+            if !onboarded && model.hasTMDB && !showOnboarding { onboarded = true }
+        }
+    }
+
+    private static var debugOnboardingPage: Int {
+        #if DEBUG
+        return UserDefaults.standard.integer(forKey: "BLOnboardingPage")
+        #else
+        return 0
+        #endif
+    }
+
+    private func finishOnboarding(_ next: OnboardingView.Finish) {
+        onboarded = true
+        withAnimation(.spring(response: 0.6, dampingFraction: 1)) { showOnboarding = false }
+        if next == .addScreenshots {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { model.openAdd() }
+        }
+    }
+
+    private var library: some View {
         @Bindable var model = model
         let covered = model.addPresented || model.detail != nil
-        NavigationSplitView(columnVisibility: $columns) {
+        return NavigationSplitView(columnVisibility: $columns) {
             Sidebar(titles: titles)
                 .navigationSplitViewColumnWidth(min: 190, ideal: 210, max: 260)
         } detail: {
