@@ -25,7 +25,7 @@
           "name": "play",
           "glass": false,
           "fill": {
-            "solid": "extended-srgb:0.11373,0.11373,0.12157,1.00000"
+            "solid": "extended-srgb:0.94118,0.24314,0.28235,1.00000"
           }
         },
         {
@@ -39,11 +39,11 @@
       ],
       "shadow": {
         "kind": "neutral",
-        "opacity": 0.5
+        "opacity": 0.45
       },
       "translucency": {
         "enabled": true,
-        "value": 0.1
+        "value": 0.2
       }
     },
     {
@@ -51,16 +51,20 @@
       "layers": [
         {
           "image-name": "card-right.png",
-          "name": "red card",
+          "name": "coral card",
           "glass": true,
           "fill": {
-            "solid": "extended-srgb:0.94902,0.21961,0.25490,1.00000"
+            "solid": "extended-srgb:1.00000,0.47843,0.34902,1.00000"
           }
         }
       ],
       "shadow": {
-        "kind": "neutral",
-        "opacity": 0.5
+        "kind": "layer-color",
+        "opacity": 0.6
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.25
       }
     },
     {
@@ -68,16 +72,20 @@
       "layers": [
         {
           "image-name": "card-left.png",
-          "name": "blue card",
+          "name": "raspberry card",
           "glass": true,
           "fill": {
-            "solid": "extended-srgb:0.03922,0.56863,1.00000,1.00000"
+            "solid": "extended-srgb:0.90980,0.20392,0.29020,1.00000"
           }
         }
       ],
       "shadow": {
-        "kind": "neutral",
-        "opacity": 0.5
+        "kind": "layer-color",
+        "opacity": 0.6
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.25
       }
     }
   ],
