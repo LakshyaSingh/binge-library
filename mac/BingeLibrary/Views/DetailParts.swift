@@ -460,8 +460,10 @@ struct EpisodesRow: View {
                                 .id(ep.id)
                         }
                     }
-                    .padding(.horizontal, 40)
                 }
+                // A content margin rather than padding, so jumping to the next episode stops at the
+                // page's left edge instead of the window's.
+                .contentMargins(.horizontal, 40, for: .scrollContent)
                 .scrollClipDisabled()
                 .onChange(of: episodes) { _, eps in
                     // Start at the next episode to watch in this season.
