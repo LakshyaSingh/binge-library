@@ -509,10 +509,14 @@ struct HoverIf: ViewModifier {
     let on: Bool
     @Binding var hovering: Bool
     func body(content: Content) -> some View {
-        Group {
-            if on { content.onHover { h in withAnimation(AppModel.ui) { hovering = h } } } else { content }
-        }
-        .onChange(of: on) { _, now in if !now && hovering { hovering = false } }
+        // One view either way: swapping between two branches would rebuild every
+        // card each time scrolling starts or stops.
+        content
+            .onHover { h in
+                guard on || !h else { return }
+                withAnimation(AppModel.ui) { hovering = h }
+            }
+            .onChange(of: on) { _, now in if !now && hovering { hovering = false } }
     }
 }
 

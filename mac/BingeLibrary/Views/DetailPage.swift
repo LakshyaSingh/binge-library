@@ -250,6 +250,11 @@ struct DetailPage: View {
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
+        // While the page scrolls, cards sliding under a still pointer don't
+        // switch their hover state on and off (as in the library and Updates).
+        .onScrollPhaseChange { _, phase in
+            if !ScrollActivity.noHover, ScrollActivity.shared.isScrolling != phase.isScrolling { ScrollActivity.shared.isScrolling = phase.isScrolling }
+        }
         #if DEBUG
         // -BLDetailScroll YES: scroll to the facts and rows, for checking without a mouse.
         .task {
@@ -744,7 +749,7 @@ private struct HeroButton: View {
             .scaleEffect(hovering && !reduceMotion ? 1.06 : 1)
         }
         .buttonStyle(.plain)
-        .onHover { h in withAnimation(AppModel.ui) { hovering = h } }
+        .modifier(HoverIf(on: !ScrollActivity.shared.isScrolling, hovering: $hovering))
         .help(help)
         .accessibilityLabel(label ?? help)
     }
@@ -770,7 +775,7 @@ private struct BigStatusButton: View {
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .onHover { h in withAnimation(AppModel.ui) { hovering = h } }
+        .modifier(HoverIf(on: !ScrollActivity.shared.isScrolling, hovering: $hovering))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
@@ -945,7 +950,7 @@ private struct ProviderTile: View {
             .contentShape(shape)
         }
         .buttonStyle(.plain)
-        .onHover { h in withAnimation(AppModel.ui) { hovering = h } }
+        .modifier(HoverIf(on: !ScrollActivity.shared.isScrolling, hovering: $hovering))
         .help("Open in \(name)")
         .accessibilityLabel("\(name), \(caption)")
         .accessibilityHint("Opens this title in \(name)")

@@ -218,7 +218,7 @@ struct TrailerCard: View {
             }
         }
         .buttonStyle(.plain)
-        .onHover { h in withAnimation(AppModel.ui) { hovering = h } }
+        .modifier(HoverIf(on: !ScrollActivity.shared.isScrolling, hovering: $hovering))
         .help("Play “\(video.name)”")
     }
 }
@@ -523,7 +523,7 @@ private struct EpisodeCard: View {
             }
         }
         .frame(width: 280, alignment: .leading)
-        .onHover { h in withAnimation(AppModel.ui) { hovering = h } }
+        .modifier(HoverIf(on: !ScrollActivity.shared.isScrolling, hovering: $hovering))
     }
 
     private var detail: String {
@@ -575,7 +575,8 @@ struct SimilarCard: View {
             VStack(alignment: .leading, spacing: 6) {
                 PosterImage(url: result.posterURL?.tmdbSize("w342"), title: result.title, cornerRadius: 10, maxPixel: 500)
                     .frame(width: 150)
-                    .shadow(color: .black.opacity(hovering ? 0.4 : 0.2), radius: hovering ? 14 : 6, y: hovering ? 8 : 3)
+                    // A fixed shadow: animating its blur redraws it every frame.
+                    .shadow(color: .black.opacity(0.25), radius: 8, y: 4)
                     .scaleEffect(hovering && !reduceMotion ? 1.03 : 1)
                 Text(result.title).font(.callout.weight(.semibold)).lineLimit(1)
                 Text([result.isTV ? "Series" : "Movie", result.year.map(String.init)].compactMap { $0 }.joined(separator: " · "))
@@ -584,7 +585,7 @@ struct SimilarCard: View {
             .frame(width: 150, alignment: .leading)
         }
         .buttonStyle(.plain)
-        .onHover { h in withAnimation(AppModel.ui) { hovering = h } }
+        .modifier(HoverIf(on: !ScrollActivity.shared.isScrolling, hovering: $hovering))
         .help("Open “\(result.title)”")
     }
 }

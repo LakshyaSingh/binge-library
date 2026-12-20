@@ -8,7 +8,9 @@ import QuartzCore
 enum ScrollBenchmark {
     static func runIfRequested() {
         guard UserDefaults.standard.bool(forKey: "BLScrollTest") else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 4) { start() }
+        // -BLScrollDelay <seconds> waits longer, e.g. for a title page's rows to load.
+        let delay = UserDefaults.standard.double(forKey: "BLScrollDelay")
+        DispatchQueue.main.asyncAfter(deadline: .now() + (delay > 0 ? delay : 4)) { start() }
     }
 
     private static var driver: Driver?
@@ -19,7 +21,10 @@ enum ScrollBenchmark {
         let scrollViews = allScrollViews(in: root)
         // With a detail page open, measure its scroll view (the frontmost one); otherwise the library grid.
         let detail = UserDefaults.standard.string(forKey: "BLOpenDetail") != nil
-        guard let sv = detail ? scrollViews.last
+            || UserDefaults.standard.string(forKey: "BLOpenTitle") != nil
+        // The detail page sits above the library, so its scroll view comes later; skip the sideways rows inside it.
+        let vertical = scrollViews.filter { ($0.documentView?.frame.height ?? 0) > $0.contentView.bounds.height + 1 }
+        guard let sv = detail ? vertical.last
                 : scrollViews.max(by: { ($0.documentView?.frame.height ?? 0) < ($1.documentView?.frame.height ?? 0) }) else {
             return finish("no scroll view")
         }
@@ -56,21 +61,28 @@ enum ScrollBenchmark {
         private var y: CGFloat = 0
         private var direction: CGFloat = 1
         private var start: CFTimeInterval = 0
+        /// Dropped and total frames for each pass (down, up, down…), to compare the first pass with later ones.
+        private var passes: [(dropped: Int, frames: Int)] = [(0, 0)]
 
         init(scrollView: NSScrollView) { self.scrollView = scrollView }
 
         @MainActor @objc func tick(_ link: CADisplayLink) {
             let now = link.timestamp
             if start == 0 { start = now; frameDuration = link.targetTimestamp - link.timestamp }
-            if last > 0 { intervals.append(now - last) }
+            if last > 0 {
+                let i = now - last
+                intervals.append(i)
+                passes[passes.count - 1].frames += 1
+                passes[passes.count - 1].dropped += max(0, Int((i / frameDuration).rounded()) - 1)
+            }
             last = now
 
             // Move by real elapsed time so the speed is the same whatever the frame rate: ~2400 pt/s.
             let dt = intervals.last ?? frameDuration
             let maxY = max(0, (scrollView.documentView?.frame.height ?? 0) - scrollView.contentView.bounds.height)
             y += direction * 2400 * dt
-            if y >= maxY { y = maxY; direction = -1 }
-            if y <= 0 { y = 0; direction = 1 }
+            if y >= maxY, direction > 0 { y = maxY; direction = -1; passes.append((0, 0)) }
+            if y <= 0, direction < 0 { y = 0; direction = 1; passes.append((0, 0)) }
             scrollView.contentView.scroll(to: NSPoint(x: 0, y: y))
             scrollView.reflectScrolledClipView(scrollView.contentView)
 
@@ -90,7 +102,10 @@ enum ScrollBenchmark {
             let text = String(format: "display %.0f Hz | avg %.1f fps | dropped %d of %d frames (%.1f%%) | hitches %d | p99 %.1f ms | worst %.1f ms | content %.0f pt",
                               hz, fps, dropped, intervals.count + dropped, 100 * Double(dropped) / Double(intervals.count + dropped),
                               hitches.count, p99, worst, scrollView.documentView?.frame.height ?? 0)
-            ScrollBenchmark.finish(text)
+            let perPass = passes.filter { $0.frames > 10 }.enumerated().map { i, p in
+                String(format: "%@ %.1f%%", i % 2 == 0 ? "down" : "up", 100 * Double(p.dropped) / Double(p.frames + p.dropped))
+            }.joined(separator: ", ")
+            ScrollBenchmark.finish(text + "\npasses: " + perPass)
         }
     }
 }
