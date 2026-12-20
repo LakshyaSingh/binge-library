@@ -73,6 +73,21 @@ struct TMDBExtras {
     var imdbID: String?
     /// Series: episodes in each season, by season number.
     var seasonLengths: [Int: Int] = [:]
+    /// "More Like This": TMDB's recommendations for the title.
+    var similar: [TMDBResult] = []
+}
+
+/// One episode of a season, for the Episodes row.
+struct TMDBEpisode: Identifiable, Hashable {
+    var season: Int
+    var number: Int
+    var name: String
+    var overview: String
+    var stillURL: String?
+    var airDate: Date?
+    var runtime: Int?
+    var id: String { "\(season)x\(number)" }
+    var hasAired: Bool { airDate.map { $0 <= Date() } ?? false }
 }
 
 enum TMDBError: LocalizedError {
@@ -261,6 +276,7 @@ struct TMDBClient {
         var contentRatings: Results<Rating>?
         var externalIds: ExternalIds?
         var seasons: [Season]?
+        var recommendations: Results<Raw>?
 
         struct Country: Decodable { var iso31661: String? }
         struct Credits: Decodable { var cast: [Cast]? }
@@ -280,7 +296,8 @@ struct TMDBClient {
     /// Cast, videos, certificate, money, origin, credits scenes, season lengths and IMDb id, in one request.
     func extras(type: String, id: Int) async throws -> TMDBExtras {
         let tv = type == "tv"
-        let append = tv ? "credits,videos,keywords,content_ratings,external_ids" : "credits,videos,keywords,release_dates,external_ids"
+        let append = tv ? "credits,videos,keywords,content_ratings,external_ids,recommendations"
+                        : "credits,videos,keywords,release_dates,external_ids,recommendations"
         let r: ExtrasRaw = try await get("\(type)/\(id)", ["append_to_response": append])
         var out = TMDBExtras()
         out.cast = (r.credits?.cast ?? []).sorted { ($0.order ?? 999) < ($1.order ?? 999) }.prefix(20).map {
@@ -315,7 +332,27 @@ struct TMDBClient {
         }
         out.imdbID = r.imdbId ?? r.externalIds?.imdbId
         for s in r.seasons ?? [] where s.seasonNumber > 0 { out.seasonLengths[s.seasonNumber] = s.episodeCount ?? 0 }
+        out.similar = (r.recommendations?.results ?? []).prefix(20).map { result($0, type: type) }
+            .filter { $0.posterURL != nil }
         return out
+    }
+
+    private struct SeasonRaw: Decodable {
+        var episodes: [Episode]?
+        struct Episode: Decodable {
+            var episodeNumber: Int; var name: String?; var overview: String?
+            var stillPath: String?; var airDate: String?; var runtime: Int?
+        }
+    }
+
+    /// Every episode of one season, with stills.
+    func season(id: Int, number: Int) async throws -> [TMDBEpisode] {
+        let r: SeasonRaw = try await get("tv/\(id)/season/\(number)")
+        return (r.episodes ?? []).map {
+            TMDBEpisode(season: number, number: $0.episodeNumber, name: $0.name ?? "Episode \($0.episodeNumber)",
+                        overview: $0.overview ?? "", stillURL: $0.stillPath.map { "\(Self.img)/w400\($0)" },
+                        airDate: $0.airDate.flatMap(Self.day), runtime: $0.runtime)
+        }
     }
 
     private struct FindResponse: Decodable { var movieResults: [Raw]; var tvResults: [Raw] }

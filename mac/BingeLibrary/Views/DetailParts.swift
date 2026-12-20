@@ -51,18 +51,28 @@ struct Fact: Identifiable {
 /// One line of label-over-value facts: scores, runtime, certificate, money, origin.
 struct FactsStrip: View {
     let facts: [Fact]
+    private static let iconWidth: CGFloat = 14
+    private static let iconGap: CGFloat = 5
 
     var body: some View {
         FlowLayout(spacing: 28) {
             ForEach(facts) { f in
+                // The icon sits in a fixed-width column, and the value is
+                // indented by that column, so it lines up with the label's
+                // text instead of the icon.
                 VStack(alignment: .leading, spacing: 3) {
-                    Label(f.label, systemImage: f.symbol)
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.secondary)
+                    HStack(spacing: Self.iconGap) {
+                        Image(systemName: f.symbol)
+                            .frame(width: Self.iconWidth)
+                        Text(f.label)
+                    }
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
                     HStack(alignment: .firstTextBaseline, spacing: 1) {
                         Text(f.value).font(.headline)
                         if let s = f.suffix { Text(s).font(.caption).foregroundStyle(.secondary) }
                     }
+                    .padding(.leading, Self.iconWidth + Self.iconGap)
                 }
                 .help(f.help ?? "")
                 .accessibilityElement(children: .combine)
@@ -88,36 +98,60 @@ struct EndsAt: View {
 struct EpisodeProgress: View {
     @Bindable var title: Title
     let seasonLengths: [Int: Int]
+    /// Label above the controls, for the narrow side panel on wide windows.
+    var stacked = false
 
     var body: some View {
         if let next = title.nextEpisodeToWatch ?? firstEpisode {
-            HStack(spacing: 12) {
-                Text("Next Episode").font(.headline)
-                Text("S\(next.season) E\(next.episode)")
-                    .font(.headline.monospacedDigit())
-                    .padding(.horizontal, 10).padding(.vertical, 4)
-                    .background(.quaternary, in: Capsule())
-                if let length = seasonLengths[next.season], length > 0 {
-                    Text("of \(length)").font(.callout).foregroundStyle(.secondary)
-                }
-                Button {
-                    withAnimation(AppModel.ui) { title.markNextEpisode(seasonLength: seasonLengths[next.season]) }
-                } label: {
-                    Label("Watched", systemImage: "checkmark")
-                }
-                .controlSize(.large)
-                .help("Mark S\(next.season) E\(next.episode) as watched")
-                if title.episodesIntoSeason > 0 {
-                    Button {
-                        withAnimation(AppModel.ui) { title.unmarkLastEpisode() }
-                    } label: {
-                        Image(systemName: "arrow.uturn.backward")
+            if stacked {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Next Episode").font(.headline)
+                    HStack(spacing: 10) {
+                        episodeChip(next)
+                        Spacer(minLength: 4)
+                        buttons(next)
                     }
-                    .controlSize(.large)
-                    .help("Undo the last episode")
-                    .accessibilityLabel("Undo the last episode")
+                }
+            } else {
+                HStack(spacing: 12) {
+                    Text("Next Episode").font(.headline)
+                    episodeChip(next)
+                    buttons(next)
                 }
             }
+        }
+    }
+
+    private func episodeChip(_ next: (season: Int, episode: Int)) -> some View {
+        HStack(spacing: 8) {
+            Text("S\(next.season) E\(next.episode)")
+                .font(.headline.monospacedDigit())
+                .padding(.horizontal, 10).padding(.vertical, 4)
+                .background(.quaternary, in: Capsule())
+            if let length = seasonLengths[next.season], length > 0 {
+                Text("of \(length)").font(.callout).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func buttons(_ next: (season: Int, episode: Int)) -> some View {
+        Button {
+            withAnimation(AppModel.ui) { title.markNextEpisode(seasonLength: seasonLengths[next.season]) }
+        } label: {
+            Label("Watched", systemImage: "checkmark")
+        }
+        .controlSize(.large)
+        .help("Mark S\(next.season) E\(next.episode) as watched")
+        if title.episodesIntoSeason > 0 {
+            Button {
+                withAnimation(AppModel.ui) { title.unmarkLastEpisode() }
+            } label: {
+                Image(systemName: "arrow.uturn.backward")
+            }
+            .controlSize(.large)
+            .help("Undo the last episode")
+            .accessibilityLabel("Undo the last episode")
         }
     }
 
@@ -156,19 +190,27 @@ struct TrailerCard: View {
     var body: some View {
         Button(action: play) {
             VStack(alignment: .leading, spacing: 6) {
-                ZStack {
-                    RemoteImage(video.thumbnailURL, maxPixel: 600)
-                        .aspectRatio(16 / 9, contentMode: .fill)
-                    Image(systemName: "play.fill")
-                        .font(.title3)
-                        .foregroundStyle(.white)
-                        .frame(width: 44, height: 44)
-                        .background(.ultraThinMaterial, in: Circle())
-                        .environment(\.colorScheme, .dark)
-                        .opacity(hovering ? 1 : 0.85)
-                }
-                .frame(width: 256, height: 144)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                // A fixed 16:9 box sets the size; the thumbnail (YouTube's are
+                // 4:3 with letterbox bars) fills and is clipped to it, and the
+                // play button is centered on the box, not on the image.
+                Color.black
+                    .frame(width: 256, height: 144)
+                    .overlay {
+                        RemoteImage(video.thumbnailURL, maxPixel: 600)
+                            .aspectRatio(contentMode: .fill)
+                            .frame(width: 256, height: 192)
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay {
+                        Image(systemName: "play.fill")
+                            .font(.title3)
+                            .foregroundStyle(.white)
+                            .offset(x: 1.5) // optical center of the triangle
+                            .frame(width: 44, height: 44)
+                            .background(.ultraThinMaterial, in: Circle())
+                            .environment(\.colorScheme, .dark)
+                            .opacity(hovering ? 1 : 0.85)
+                    }
                 .scaleEffect(hovering && !reduceMotion ? 1.03 : 1)
                 Text(video.name).font(.callout.weight(.semibold)).lineLimit(1).frame(width: 256, alignment: .leading)
                 Text(video.kind + (video.date.map { " · " + $0.formatted(.dateTime.month(.abbreviated).day().year()) } ?? ""))
@@ -274,5 +316,275 @@ extension Int {
         if d >= 1_000_000_000 { return "$" + (d / 1_000_000_000).formatted(.number.precision(.fractionLength(1))) + "B" }
         if d >= 1_000_000 { return "$" + (d / 1_000_000).formatted(.number.precision(.fractionLength(1))) + "M" }
         return "$" + self.formatted()
+    }
+}
+
+// MARK: Wide layout
+
+/// The side panel on wide windows: your own state for this title (status,
+/// seasons, next episode, lists, where it came from), kept apart from the
+/// facts about the title itself.
+struct LibraryPanel: View {
+    @Bindable var title: Title
+    let seasonLengths: [Int: Int]
+    let newList: () -> Void
+    private let lists = ListsStore.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("In Your Library").font(.title3.bold())
+                Label(statusText, systemImage: title.status.symbol)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .contentTransition(.opacity)
+            }
+            if title.isTV {
+                SeasonProgress(title: title, stacked: true)
+                EpisodeProgress(title: title, seasonLengths: seasonLengths, stacked: true)
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Lists").font(.headline)
+                let mine = lists.lists.filter { title.isInList($0.id) }
+                if !mine.isEmpty {
+                    FlowLayout(spacing: 6) {
+                        ForEach(mine) { list in
+                            Label(list.name, systemImage: list.symbol)
+                                .font(.callout.weight(.medium))
+                                .padding(.horizontal, 10).padding(.vertical, 5)
+                                .background(.quaternary, in: Capsule())
+                        }
+                    }
+                }
+                Menu {
+                    ForEach(lists.lists) { list in
+                        Toggle(isOn: Binding(get: { title.isInList(list.id) }, set: { _ in title.toggleList(list.id) })) {
+                            Text(list.name)
+                        }
+                    }
+                    if !lists.lists.isEmpty { Divider() }
+                    Button("New List…", action: newList)
+                } label: {
+                    Label(mine.isEmpty ? "Add to a List" : "Edit Lists", systemImage: "plus")
+                }
+                .menuStyle(.button)
+                .menuIndicator(.hidden)
+                .fixedSize()
+            }
+            Text(addedText)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .padding(22)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(.white.opacity(0.08)))
+    }
+
+    private var statusText: String {
+        switch title.status {
+        case .watched:
+            if let d = title.watchedAt { return "Watched on \(d.formatted(date: .long, time: .omitted))" }
+            return "Watched"
+        case .watching:
+            return title.nextEpisodeLabel.map { "Watching · \($0) next" } ?? "Watching"
+        case .want:
+            if let label = title.nextEpisodeLabel { return "Up Next · \(label) next" }
+            return "Up Next"
+        }
+    }
+
+    private var addedText: String {
+        let how = title.source == "screenshot" ? "a screenshot" : title.source == "recommendation" ? "For You"
+            : title.source == "import" ? "an import" : "search"
+        var s = "Added \(title.addedAt.formatted(date: .abbreviated, time: .omitted)) from \(how)"
+        if let p = title.platform { s += " · Spotted on \(p.rawValue)" }
+        return s
+    }
+}
+
+// MARK: Episodes
+
+/// A season's episodes with stills, starting at the next one to watch. Each
+/// episode can be marked watched, which marks everything before it too.
+struct EpisodesRow: View {
+    @Environment(AppModel.self) private var model
+    let showID: Int
+    let seasonCount: Int
+    let title: Title?
+    let seasonLengths: [Int: Int]
+
+    @State private var season = 0
+    @State private var episodes: [TMDBEpisode] = []
+    @State private var loading = false
+
+    private var startSeason: Int {
+        let next = title?.nextEpisodeToWatch?.season ?? 1
+        return min(max(next, 1), max(seasonCount, 1))
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Text("Episodes").font(.title2.bold())
+                if seasonCount > 1 {
+                    Picker("Season", selection: $season) {
+                        ForEach(1...seasonCount, id: \.self) { Text("Season \($0)").tag($0) }
+                    }
+                    .labelsHidden()
+                    .fixedSize()
+                } else {
+                    Text("Season 1").font(.headline).foregroundStyle(.secondary)
+                }
+            }
+            .padding(.horizontal, 40)
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(alignment: .top, spacing: 16) {
+                        if episodes.isEmpty {
+                            ForEach(0..<5, id: \.self) { _ in
+                                RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.quaternary)
+                                    .frame(width: 280, height: 158)
+                            }
+                            .redacted(reason: .placeholder)
+                        }
+                        ForEach(episodes) { ep in
+                            EpisodeCard(episode: ep, title: title, seasonLength: seasonLengths[ep.season] ?? episodes.count)
+                                .id(ep.id)
+                        }
+                    }
+                    .padding(.horizontal, 40)
+                }
+                .scrollClipDisabled()
+                .onChange(of: episodes) { _, eps in
+                    // Start at the next episode to watch in this season.
+                    guard let t = title, let next = t.nextEpisodeToWatch, next.season == season,
+                          eps.contains(where: { $0.number == next.episode }) else { return }
+                    proxy.scrollTo("\(season)x\(next.episode)", anchor: .leading)
+                }
+            }
+        }
+        .task { if season == 0 { season = startSeason } }
+        .task(id: season) {
+            guard season > 0 else { return }
+            episodes = []
+            if let eps = try? await model.tmdb.season(id: showID, number: season) {
+                withAnimation(AppModel.ui) { episodes = eps }
+            }
+        }
+    }
+}
+
+private struct EpisodeCard: View {
+    let episode: TMDBEpisode
+    let title: Title?
+    let seasonLength: Int
+    @State private var hovering = false
+
+    private var watched: Bool { title?.hasWatched(season: episode.season, episode: episode.number) ?? false }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Color.black
+                .frame(width: 280, height: 158)
+                .overlay {
+                    if let still = episode.stillURL {
+                        RemoteImage(still, maxPixel: 600).aspectRatio(contentMode: .fill)
+                    } else {
+                        Image(systemName: "tv").font(.largeTitle).foregroundStyle(.tertiary)
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(alignment: .topTrailing) {
+                    if title != nil, episode.hasAired { checkButton.padding(8) }
+                }
+                .overlay(alignment: .bottomLeading) {
+                    if !episode.hasAired, let d = episode.airDate {
+                        Text("Airs \(d.formatted(.dateTime.month(.abbreviated).day()))")
+                            .font(.caption.weight(.semibold))
+                            .padding(.horizontal, 8).padding(.vertical, 4)
+                            .background(.ultraThinMaterial, in: Capsule())
+                            .padding(8)
+                    }
+                }
+                .opacity(episode.hasAired ? 1 : 0.6)
+            Text("\(episode.number). \(episode.name)")
+                .font(.callout.weight(.semibold))
+                .lineLimit(1)
+            Text(detail)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            if !episode.overview.isEmpty {
+                Text(episode.overview)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(width: 280, alignment: .leading)
+        .onHover { h in withAnimation(AppModel.ui) { hovering = h } }
+    }
+
+    private var detail: String {
+        var parts: [String] = []
+        if let d = episode.airDate { parts.append(d.formatted(.dateTime.month(.abbreviated).day().year())) }
+        if let m = episode.runtime, m > 0 { parts.append("\(m)m") }
+        return parts.joined(separator: " · ")
+    }
+
+    /// Filled when watched. Clicking an unwatched episode marks everything up to
+    /// it; clicking the last watched one steps back to the episode before.
+    private var checkButton: some View {
+        Button {
+            guard let t = title else { return }
+            withAnimation(AppModel.ui) {
+                if watched {
+                    t.markWatched(throughSeason: episode.season, episode: episode.number - 1, seasonLength: seasonLength)
+                } else {
+                    t.markWatched(throughSeason: episode.season, episode: episode.number, seasonLength: seasonLength)
+                }
+            }
+        } label: {
+            // Watched: a filled accent check. Not watched: an empty ring on a
+            // dark disc, so it never reads as a check on a bright still.
+            Image(systemName: watched ? "checkmark.circle.fill" : "circle")
+                .font(.title2.weight(watched ? .regular : .semibold))
+                .symbolRenderingMode(watched ? .palette : .monochrome)
+                .foregroundStyle(Color.white, Color.accentColor)
+                .background(Circle().fill(.black.opacity(watched ? 0 : 0.35)).padding(2))
+                .contentTransition(.symbolEffect(.replace))
+                .opacity(watched || hovering ? 1 : 0.8)
+        }
+        .buttonStyle(.plain)
+        .help(watched ? "Mark as not watched" : "Mark watched (and every episode before it)")
+        .accessibilityLabel(watched ? "Watched" : "Mark watched")
+    }
+}
+
+// MARK: More Like This
+
+struct SimilarCard: View {
+    let result: TMDBResult
+    let open: () -> Void
+    @State private var hovering = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Button(action: open) {
+            VStack(alignment: .leading, spacing: 6) {
+                PosterImage(url: result.posterURL?.tmdbSize("w342"), title: result.title, cornerRadius: 10, maxPixel: 500)
+                    .frame(width: 150)
+                    .shadow(color: .black.opacity(hovering ? 0.4 : 0.2), radius: hovering ? 14 : 6, y: hovering ? 8 : 3)
+                    .scaleEffect(hovering && !reduceMotion ? 1.03 : 1)
+                Text(result.title).font(.callout.weight(.semibold)).lineLimit(1)
+                Text([result.isTV ? "Series" : "Movie", result.year.map(String.init)].compactMap { $0 }.joined(separator: " · "))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            .frame(width: 150, alignment: .leading)
+        }
+        .buttonStyle(.plain)
+        .onHover { h in withAnimation(AppModel.ui) { hovering = h } }
+        .help("Open “\(result.title)”")
     }
 }

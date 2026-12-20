@@ -15,7 +15,7 @@ enum SidebarItem: Hashable {
 }
 
 /// What the full-page detail view is showing.
-enum DetailItem: Equatable {
+enum DetailItem: Hashable {
     case title(PersistentIdentifier)
     case preview(TMDBResult)
 }

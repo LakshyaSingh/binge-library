@@ -56,6 +56,8 @@ struct ContentView: View {
 
                 if let item = model.detail {
                     DetailPage(item: item, titles: titles)
+                        // A new title (from More Like This) gets a fresh page.
+                        .id(item)
                         // Zooms from the poster you clicked; a plain fade with Reduce Motion.
                         .transition(reduceMotion ? .opacity : .asymmetric(
                             insertion: .scale(scale: 0.35, anchor: model.detailAnchor).combined(with: .opacity),

@@ -180,6 +180,26 @@ final class Title {
         }
     }
 
+    /// Marks everything up to and including one episode as watched (from the
+    /// Episodes row). The season's last episode completes the season.
+    func markWatched(throughSeason season: Int, episode: Int, seasonLength: Int?) {
+        guard isTV, season >= 1 else { return }
+        if let length = seasonLength, length > 0, episode >= length {
+            markSeasons(season)
+            return
+        }
+        markSeasons(season - 1)
+        episodesIntoSeason = max(episode, 0)
+        if episodesIntoSeason > 0 || seasonsWatched > 0, status == .want {
+            statusRaw = WatchStatus.watching.rawValue
+        }
+    }
+
+    /// Whether one episode counts as watched.
+    func hasWatched(season: Int, episode: Int) -> Bool {
+        season <= seasonsWatched || (season == seasonsWatched + 1 && episode <= episodesIntoSeason)
+    }
+
     /// Steps back one episode (to undo a mis-click).
     func unmarkLastEpisode() {
         if episodesIntoSeason > 0 { episodesIntoSeason -= 1 }

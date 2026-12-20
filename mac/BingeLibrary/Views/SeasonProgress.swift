@@ -5,31 +5,53 @@ import SwiftUI
 /// Partly watched shows sit in both Watched and Up Next.
 struct SeasonProgress: View {
     @Bindable var title: Title
+    /// Label above the chips, for the narrow side panel on wide windows.
+    var stacked = false
 
     var body: some View {
         if let total = title.seasons, total >= 1 {
-            HStack(spacing: 14) {
-                Text("Seasons Watched")
-                    .font(.headline)
-                if total <= 12 {
-                    HStack(spacing: 6) {
-                        ForEach(1...total, id: \.self) { n in chip(n) }
+            Group {
+                if stacked {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Seasons Watched").font(.headline)
+                        picker(total)
+                        summaryText(total)
                     }
                 } else {
-                    Picker("Seasons Watched", selection: Binding(get: { title.seasonsWatched },
-                                                                 set: { n in withAnimation(AppModel.motion) { title.markSeasons(n) } })) {
-                        ForEach(0...total, id: \.self) { n in Text(Self.optionName(n, total: total)).tag(n) }
+                    HStack(spacing: 14) {
+                        Text("Seasons Watched").font(.headline)
+                        picker(total)
+                        summaryText(total)
                     }
-                    .labelsHidden()
-                    .fixedSize()
                 }
-                Text(summary(total))
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .contentTransition(.opacity)
             }
             .animation(AppModel.motion, value: title.seasonsWatched)
         }
+    }
+
+    @ViewBuilder
+    private func picker(_ total: Int) -> some View {
+        if total <= 12 {
+            if stacked {
+                FlowLayout(spacing: 6) { ForEach(1...total, id: \.self) { n in chip(n) } }
+            } else {
+                HStack(spacing: 6) { ForEach(1...total, id: \.self) { n in chip(n) } }
+            }
+        } else {
+            Picker("Seasons Watched", selection: Binding(get: { title.seasonsWatched },
+                                                         set: { n in withAnimation(AppModel.motion) { title.markSeasons(n) } })) {
+                ForEach(0...total, id: \.self) { n in Text(Self.optionName(n, total: total)).tag(n) }
+            }
+            .labelsHidden()
+            .fixedSize()
+        }
+    }
+
+    private func summaryText(_ total: Int) -> some View {
+        Text(summary(total))
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .contentTransition(.opacity)
     }
 
     private func chip(_ n: Int) -> some View {
