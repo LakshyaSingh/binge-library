@@ -20,15 +20,19 @@ Your keys stay in your Mac's Keychain, and your library stays on your Mac.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/detail.png" alt="Severance detail page with an Open in Apple TV button, watch status and where to watch"><br><b>Title page.</b> “Open in Apple TV” goes straight to the show, not a search.</td>
-    <td width="50%"><img src="docs/screenshots/seasons.png" alt="Show page with Season 1 marked watched and seasons 2 and 3 still to watch"><br><b>Season progress.</b> Season 1 watched, seasons 2–3 still in Up Next.</td>
+    <td width="50%"><img src="docs/screenshots/detail.png" alt="The Verity title page tinted from its poster, with Open in Prime Video, Up Next and Watched buttons, a facts strip and an In Your Library panel"><br><b>Title page.</b> Tinted from the poster, with “Open in Prime Video” going straight to the title.</td>
+    <td width="50%"><img src="docs/screenshots/episodes.png" alt="An Episodes row of stills with titles, air dates and summaries, beside season progress and the next episode"><br><b>Episodes.</b> Every episode, opening at the next one to watch.</td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/foryou.png" alt="For You page with recommended posters, each explaining which library titles led to it"><br><b>For You.</b> Recommendations from your whole library, each with the reason.</td>
-    <td width="50%"><img src="docs/screenshots/updates.png" alt="Updates page listing a premiere, new streaming availability and a new season announcement"><br><b>Updates.</b> Every alert is kept, even after you dismiss the notification.</td>
+    <td width="50%"><img src="docs/screenshots/cast.png" alt="Trailers and clips, a Cast row of portraits and a More Like This row on the Severance page"><br><b>Trailers, cast and More Like This.</b></td>
+    <td width="50%"><img src="docs/screenshots/foryou.png" alt="For You opening with Continue Watching and Airing Next rows"><br><b>For You.</b> Continue Watching, Airing Next, and picks that say why.</td>
   </tr>
   <tr>
-    <td colspan="2"><img src="docs/screenshots/review.png" alt="Year in Review page with viewer personality, hours watched, top genres and services"><br><b>Year in Review.</b> Hours watched, top genres and services, and a shareable card.</td>
+    <td colspan="2"><img src="docs/screenshots/updates.png" alt="Updates opening with a large Hide and See! card and an Open in Netflix button, a Coming Up row with countdowns, and filter chips"><br><b>Updates.</b> The latest news up top, what airs next, and every alert kept.</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/review.png" alt="Year in Review naming the viewer The Story Lover, with about 1,020 hours watched as a large number beside other totals"><br><b>Year in Review.</b> Your year as a personality and a number.</td>
+    <td width="50%"><img src="docs/screenshots/review-panels.png" alt="Year in Review panels for Arrow as the biggest binge, Drama as the top genre and Netflix as the top service"><br><b>Your biggest binge, top genre and top service.</b></td>
   </tr>
 </table>
 
@@ -45,19 +49,21 @@ Your keys stay in your Mac's Keychain, and your library stays on your Mac.
 - Up Next, Watching and Watched lists, plus per-platform views, a Movie/TV filter, sorting, search and 15 genre groups.
 - **Where to watch** in your region, for Netflix, Prime Video, Apple TV, Hulu, HBO Max, Disney+, Peacock and Paramount+.
 - **"Open in …" goes to the exact title page** on each service, not a search. Apple TV links open in the TV app.
+- **Title pages** take their color from the poster and use the whole window: the title and buttons over a full-width backdrop, a facts strip (score, runtime, when it would end, certificate, budget, box office, and IMDb, Rotten Tomatoes and Metacritic with an optional [OMDb key](https://www.omdbapi.com/apikey.aspx)), an **In Your Library** panel, Where to Watch tiles, trailers, cast and **More Like This**.
+- **Episode tracking.** An Episodes row shows every episode of a season with its still, air date and runtime, opens at the next one to watch, and marks everything up to an episode in one click. New shows without episode stills get the show's own backdrops and trailer frames until real ones arrive.
 - **Season-by-season progress.** A partly watched show appears in both Watched and Up Next. A finished show comes back to Up Next when a new season arrives.
-- Multi-select for bulk changes, thumbs up/down, trailers, and full Undo/Redo.
+- Your own lists, imports from Letterboxd, IMDb and Trakt, multi-select for bulk changes, thumbs up/down, 1–5 star ratings, and full Undo/Redo.
 
 ### Personalization
-- **For You.** Recommendations drawn from your whole library, weighted by what you've watched and liked. Each pick says why it was chosen, and thumbs-down titles are excluded.
-- **Year in Review.** Hours watched, top genres and services, a monthly chart, your biggest binge, and a shareable image card.
+- **For You.** Continue Watching and Airing Next rows, then recommendations drawn from your whole library, weighted by what you've watched and liked. Each pick says why it was chosen, and thumbs-down titles are excluded.
+- **Year in Review.** A Wrapped-style look back: a viewer personality, hours watched as one big number, your biggest binge, top genre and service panels, a ranked Top 10, each month as a strip of posters, and a shareable image card.
 
 ### Alerts and Updates
 - A daily check, which can run at login in the background, sends a notification when:
   - something on your list starts streaming with a subscription (instead of rent or buy only)
   - a show you follow announces a new season
   - a season premieres
-- Every alert is also kept on the **Updates** page, so a dismissed notification is never lost.
+- Every alert is also kept on the **Updates** page, so a dismissed notification is never lost. It opens with the latest update as a large artwork card, shows what airs next with a countdown, filters by kind, and opens each show on its service in one click.
 
 ### AI agents (MCP)
 - A built-in [Model Context Protocol](https://modelcontextprotocol.io) server lets agents such as Claude search, add, update and get recommendations from your library.
@@ -82,11 +88,11 @@ In **Settings ▸ AI Agents**, turn on "Let AI agents use your library", then cl
 
 | Area | Technology |
 |---|---|
-| UI | SwiftUI, Observation (`@Observable`), Swift Charts, WebKit (trailers) |
+| UI | SwiftUI, Observation (`@Observable`), WebKit (trailers) |
 | Data | SwiftData with an app-specific store; the model is CloudKit-compatible |
 | Concurrency | async/await, task groups, main-actor isolation |
 | Recognition | Gemini vision API (model fallback chain); Apple Vision OCR |
-| Metadata | TMDB API: search, details, watch providers, videos, recommendations |
+| Metadata | TMDB API: search, details, seasons and episodes, watch providers, videos, recommendations; OMDb for critic scores |
 | Agent server | Network.framework (`NWListener`), JSON-RPC 2.0 over Streamable HTTP |
 | System | Keychain, UserNotifications, ServiceManagement (login item) |
 
@@ -105,7 +111,7 @@ server/, web/    original Node + React web version
 
 ### Engineering notes
 - **Responsiveness.** Importing 50+ screenshots used to freeze the app. A built-in stall-test harness measured it. After moving image I/O off the main actor and limiting concurrency, the longest freeze went from **663 ms to 112 ms** and total frozen time from **4.8 s to 0.1 s**.
-- **Scrolling.** Testing each feature on and off in a 300+ poster grid showed that hover tracking and logo rendering were the costs. Gating hover while scrolling and pre-rendering logos cut dropped frames from **6.8% to 2.5%**.
+- **Scrolling.** Testing each feature on and off in a 300+ poster grid showed that hover tracking and logo rendering were the costs. Gating hover while scrolling and pre-rendering logos cut dropped frames from **6.8% to 2.5%**. A scroll benchmark that runs inside the app keeps title pages, Updates and Year in Review under 0.5%.
 - **Data isolation.** The library uses its own store file. SwiftData's default store in a non-sandboxed app is shared with other apps, and another process once migrated it away. The titles were recovered from the raw SQLite pages.
 - **Exact links.** TMDB only links to its own watch page. The app reads the outbound JustWatch links on that page, cleans them into each service's canonical title URL, and caches them.
 
