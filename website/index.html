@@ -81,7 +81,7 @@
 
     <!-- 2. The pitch, lighting up word by word. -->
     <section class="pitch" aria-label="What Binge Library is">
-      <p class="reveal" id="reveal">Binge Library reads every title in the screenshots you take on Netflix, Prime Video and Apple TV, finds where each one streams, and keeps it all in one library on your Mac. It tracks your seasons, tells you when a show comes back, and suggests what to watch next. Native. Private. Free.</p>
+      <p class="reveal" id="reveal">Binge Library reads every title in the screenshots you take on Netflix, Prime Video and Apple TV, finds where each one streams, and keeps it all in one library on your Mac. It tracks every episode, tells you when a show comes back, and suggests what to watch next. Native. Private. Free.</p>
     </section>
 
     <!-- 3. Feature stage: each moment acted out with real UI, pinned while you scroll. -->
@@ -128,7 +128,7 @@
           <!-- s3: exact link -->
           <div class="scene" data-scene="2">
             <div class="detail">
-              <img class="detail-shot" src="assets/shots/binge-library-detail.webp" alt="">
+              <img class="detail-shot" src="assets/shots/scene-severance.webp" alt="">
               <div class="ring" id="s3ring"></div>
               <svg class="cursor" id="s3cursor" viewBox="0 0 22 29" aria-hidden="true"><path d="M2 1.5 L2 23 L7.3 18.2 L10.8 26.4 L14.2 25 L10.8 17 L18 17 Z" fill="#fff" stroke="#000" stroke-width="1.4" stroke-linejoin="round"/></svg>
             </div>
@@ -163,8 +163,8 @@
             </div>
             <div class="updates" id="s5updates">
               <p class="up-h">Updates</p>
-              <div class="up-row"><img src="assets/posters/emily-in-paris.webp" alt=""><div><b>Emily in Paris: Season 6 starts Dec 24</b><span>It's streaming on Netflix.</span></div><i class="unread"></i></div>
-              <div class="up-row"><img src="assets/posters/perfect-liars.webp" alt=""><div><b>Now streaming on Prime Video</b><span>Perfect Liars is now included. Before, it was rent or buy only.</span></div></div>
+              <div class="up-row"><img src="assets/posters/emily-in-paris.webp" alt=""><div><b>Emily in Paris: Season 6 starts Dec 24</b><span>It's streaming on Netflix.</span></div><em class="up-when">In 4 days</em><i class="unread"></i></div>
+              <div class="up-row"><img src="assets/posters/perfect-liars.webp" alt=""><div><b>Perfect Liars</b><span>Now streaming on Prime Video. Before, it was rent or buy only.</span></div><em class="up-open"><img src="assets/logos/PrimeVideo.png" alt="">Open</em></div>
               <div class="up-row"><img src="assets/posters/selling-sunset.webp" alt=""><div><b>Selling Sunset: Season 10 announced</b><span>It starts December 4.</span></div></div>
             </div>
           </div>
@@ -196,7 +196,7 @@
           <p class="caption" data-cap="0">Drop in a screenshot. <span>Every title in it, found.</span></p>
           <p class="caption" data-cap="1">Know where everything streams. <span>Across eight services.</span></p>
           <p class="caption" data-cap="2">Open the exact show. <span>Not a search page.</span></p>
-          <p class="caption" data-cap="3">Track it season by season. <span>Watched and Up Next, at once.</span></p>
+          <p class="caption" data-cap="3">Track every episode. <span>Pick up right where you left off.</span></p>
           <p class="caption" data-cap="4">Hear when a show comes back. <span>Every alert, kept.</span></p>
           <p class="caption" data-cap="5">Picks from what you love. <span>Each one says why.</span></p>
           <p class="caption" data-cap="6">Works with your AI agents. <span>Through a private MCP server.</span></p>
@@ -211,8 +211,8 @@
         <li><b>Drop in a screenshot.</b> Every title in it is found, including whole Netflix rows, with an on-device fallback when there's no Gemini key.</li>
         <li><b>Know where everything streams</b> across Netflix, Prime Video, Apple TV, Hulu, HBO Max, Disney+, Peacock and Paramount+.</li>
         <li><b>Open the exact show,</b> not a search page. Apple TV links open in the TV app.</li>
-        <li><b>Track it season by season.</b> A partly watched show sits in both Watched and Up Next.</li>
-        <li><b>Hear when a show comes back,</b> or starts streaming on a service you pay for. Every alert is kept on the Updates page.</li>
+        <li><b>Track every episode.</b> A row of every episode opens at the next one to watch, and a partly watched show sits in both Watched and Up Next.</li>
+        <li><b>Hear when a show comes back,</b> or starts streaming on a service you pay for. Every alert is kept on the Updates page, with what airs next and a button to open each show.</li>
         <li><b>Picks from what you love,</b> each with the titles that led to it.</li>
         <li><b>Works with your AI agents</b> through a private, local MCP server.</li>
       </ul>
@@ -237,11 +237,13 @@
       <p class="sub" data-rise>Captured from the app, with a real library.</p>
       <div class="rail" id="rail" tabindex="0" aria-label="Screenshots, scroll sideways">
         <figure><img src="assets/shots/binge-library-library.webp" alt="Up Next grid of posters with the service each streams on" loading="lazy"><figcaption>Your library</figcaption></figure>
-        <figure><img src="assets/shots/binge-library-detail.webp" alt="Severance page with an Open in Apple TV button" loading="lazy"><figcaption>Every title's page</figcaption></figure>
-        <figure><img src="assets/shots/binge-library-seasons.webp" alt="Season 1 marked watched, seasons 2 and 3 to watch" loading="lazy"><figcaption>Season progress</figcaption></figure>
-        <figure><img src="assets/shots/binge-library-foryou.webp" alt="For You recommendations, each explaining why" loading="lazy"><figcaption>For You</figcaption></figure>
-        <figure><img src="assets/shots/binge-library-updates.webp" alt="Updates page listing premieres and new streaming availability" loading="lazy"><figcaption>Updates</figcaption></figure>
-        <figure><img src="assets/shots/binge-library-review.webp" alt="Year in Review with hours watched and top genres" loading="lazy"><figcaption>Year in Review</figcaption></figure>
+        <figure><img src="assets/shots/binge-library-detail.webp" alt="The Verity page tinted from its poster, with Open in Prime Video, Up Next and Watched buttons and an In Your Library panel" loading="lazy"><figcaption>Every title's page</figcaption></figure>
+        <figure><img src="assets/shots/binge-library-episodes.webp" alt="An Episodes row of stills with titles and air dates, beside season progress and the next episode" loading="lazy"><figcaption>Every episode</figcaption></figure>
+        <figure><img src="assets/shots/binge-library-cast.webp" alt="Trailers, cast and a More Like This row on the Severance page" loading="lazy"><figcaption>Trailers, cast and more like it</figcaption></figure>
+        <figure><img src="assets/shots/binge-library-foryou.webp" alt="For You opening with Continue Watching and Airing Next rows" loading="lazy"><figcaption>For You</figcaption></figure>
+        <figure><img src="assets/shots/binge-library-updates.webp" alt="Updates opening with a large card and an Open in Netflix button, then a Coming Up row with countdowns" loading="lazy"><figcaption>Updates</figcaption></figure>
+        <figure><img src="assets/shots/binge-library-review.webp" alt="Year in Review naming the viewer The Story Lover, with about 1,020 hours watched" loading="lazy"><figcaption>Year in Review</figcaption></figure>
+        <figure><img src="assets/shots/binge-library-review-panels.webp" alt="Year in Review panels for the biggest binge, top genre and top service" loading="lazy"><figcaption>Your biggest binge, top genre and service</figcaption></figure>
       </div>
     </section>
 
@@ -250,11 +252,11 @@
       <p class="eyebrow" data-rise>Year in Review</p>
       <h2 class="h2" data-rise>Your year, counted.</h2>
       <div class="stats">
-        <div class="stat" data-rise><b data-count="872">0</b><span>hours watched</span></div>
-        <div class="stat" data-rise><b data-count="69">0</b><span>titles finished</span></div>
-        <div class="stat" data-rise><b data-count="347">0</b><span>added to the list</span></div>
+        <div class="stat" data-rise><b data-count="1020">0</b><span>hours watched</span></div>
+        <div class="stat" data-rise><b data-count="77">0</b><span>titles watched</span></div>
+        <div class="stat" data-rise><b data-count="358">0</b><span>added to the library</span></div>
       </div>
-      <p class="sub" data-rise>A real year from the person who made it. Yours gets a personality, a monthly chart, your biggest binge, and a card to share.</p>
+      <p class="sub" data-rise>A real year from the person who made it. Yours gets a personality, your biggest binge, your top genre and service, a ranked Top 10, every month in posters, and a card to share.</p>
     </section>
 
     <!-- 7. Free -->
@@ -271,7 +273,7 @@
           Download for Mac
         </a>
       </div>
-      <p class="meta center" data-rise>macOS 15 or later · Apple silicon and Intel · 5 MB</p>
+      <p class="meta center" data-rise>macOS 15 or later · Apple silicon and Intel · 7 MB</p>
     </section>
 
     <!-- 8. FAQ -->

@@ -183,10 +183,13 @@ h1 { font-size: clamp(36px, 5.6vw, 64px); line-height: 1.06; letter-spacing: -0.
 .up-h { font-size: 15px; font-weight: 700; margin: 0 4px 10px; }
 .up-row { display: flex; align-items: center; gap: 14px; padding: 10px 6px; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.35; }
 .up-row:first-of-type { border-top: 0; }
-.up-row img { width: 36px; border-radius: 5px; }
+.up-row > img { width: 36px; border-radius: 5px; flex-shrink: 0; }
 .up-row div { flex: 1; display: flex; flex-direction: column; }
 .up-row span { color: var(--muted); font-size: 13px; }
 .unread { width: 9px; height: 9px; border-radius: 50%; background: var(--blue); }
+.up-when { font-style: normal; font-size: 12px; font-weight: 600; white-space: nowrap; padding: 4px 9px; border-radius: 99px; background: rgba(255,255,255,.1); }
+.up-open { font-style: normal; font-size: 12px; font-weight: 600; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 5px; border-radius: 99px; background: #00a8e1; color: #fff; }
+.up-row .up-open img { width: 16px; border-radius: 4px; }
 
 /* s6 */
 .recs { position: absolute; inset: 0; }
@@ -325,7 +328,8 @@ details[open] summary::after { transform: rotate(45deg); }
   .updates { left: 15px; right: 15px; width: auto; bottom: 30px; padding: 14px; }
   .up-row { font-size: 12.5px; gap: 10px; padding: 9px 4px; }
   .up-row span { font-size: 11.5px; }
-  .up-row img { width: 30px; }
+  .up-row > img { width: 30px; }
+  .up-when, .up-open { font-size: 11px; }
 
   /* s6: three narrow cards */
   .rec { top: 70px; width: 108px; padding: 7px 7px 10px; border-radius: 14px; }
