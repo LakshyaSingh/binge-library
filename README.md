@@ -7,10 +7,10 @@ Built with SwiftUI and SwiftData for macOS 15 and later. The original web versio
 ### ⬇️ [Download Binge Library for Mac](https://github.com/LakshyaSingh/binge-library/releases/latest) · [Website](https://binge-library.vercel.app)
 Free. Requires macOS 15 or later, on Apple silicon or Intel.
 
-1. Open the `.dmg` and drag **Binge Library** into **Applications**.
+1. Open the `.dmg`. In the window that opens, drag **Binge Library** onto **Applications**.
 2. Open it. macOS says it can't verify the app, because the app isn't notarized by Apple. Click **Done**.
 3. Go to **System Settings ▸ Privacy & Security**, scroll down, click **Open Anyway** next to Binge Library, and confirm. You only do this once.
-4. In **Settings ▸ Services**, add a free [TMDB API key](https://www.themoviedb.org/settings/api). A [Gemini key](https://aistudio.google.com/apikey) is optional.
+4. A short welcome walks you through the rest: it opens the page for a free [TMDB API key](https://www.themoviedb.org/settings/api), checks the key works before saving it, and offers alerts. [Gemini](https://aistudio.google.com/apikey) and [OMDb](https://www.omdbapi.com/apikey.aspx) keys are optional. You can change keys any time in **Settings ▸ Services**.
 
 Your keys stay in your Mac's Keychain, and your library stays on your Mac.
 
@@ -19,6 +19,10 @@ Your keys stay in your Mac's Keychain, and your library stays on your Mac.
 ## Screenshots
 
 <table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/install.png" alt="The install window, with Binge Library and the Applications folder on light cards and an arrow between them"><br><b>Install.</b> Drag it onto Applications.</td>
+    <td width="50%"><img src="docs/screenshots/welcome.png" alt="The first-run welcome, with the app icon's cards fanned open over a coral gradient and a Get Started button"><br><b>Welcome.</b> A short first-run guide that connects TMDB and turns on alerts.</td>
+  </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/detail.png" alt="The Verity title page tinted from its poster, with Open in Prime Video, Up Next and Watched buttons, a facts strip and an In Your Library panel"><br><b>Title page.</b> Tinted from the poster, with “Open in Prime Video” going straight to the title.</td>
     <td width="50%"><img src="docs/screenshots/episodes.png" alt="An Episodes row of stills with titles, air dates and summaries, beside season progress and the next episode"><br><b>Episodes.</b> Every episode, opening at the next one to watch.</td>
@@ -39,6 +43,10 @@ Your keys stay in your Mac's Keychain, and your library stays on your Mac.
 ---
 
 ## Features
+
+### Getting started
+- **Install window.** The download opens into a window with the app and Applications side by side and one instruction.
+- **First-run welcome.** Five short steps: what the app does, connecting TMDB (the key is checked with TMDB before it's saved), optional Gemini and OMDb keys, and alerts, then straight to your first screenshots. People who already have a key never see it.
 
 ### Capture
 - **Screenshot recognition.** Drop, paste (⌘V) or drag screenshots onto the Dock icon. Every title in each image is found, including whole Netflix rows, along with the platform it was on.
@@ -79,7 +87,7 @@ In **Settings ▸ AI Agents**, turn on "Let AI agents use your library", then cl
 
 ## For developers
 - **Build and install:** with Xcode 16+ and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`), run `mac/install.sh`. To build with your own Apple developer account, change `DEVELOPMENT_TEAM` and the bundle ID in `mac/project.yml`.
-- **Make a release DMG:** run `mac/make-dmg.sh`. It builds a universal, ad-hoc signed DMG into `dist/`.
+- **Make a release DMG:** run `mac/make-dmg.sh`. It builds a universal, ad-hoc signed DMG into `dist/` and lays out the install window through Finder, so the first run asks to let Terminal control Finder. The background art is drawn by `mac/scripts/make-dmg-background.swift`.
 - **Web version:** the original Node + React app is in `server/` and `web/`. To run it: `cp .env.example .env`, add your keys, then `npm install && npm start`.
 
 ---
@@ -102,9 +110,10 @@ mac/
     Models/      Title, Platform, Genre
     Services/    AppModel, TMDB and Gemini clients, OCR, Recommender, LinkResolver,
                  AlertCenter, UpdatesStore, ImagePipeline, Keychain, MCP/
-    Views/       Library, Add, Detail, For You, Updates, Year in Review, Settings
+    Views/       Library, Add, Detail, For You, Updates, Year in Review, Onboarding, Settings
     Debug/       stall-test and scroll-benchmark harnesses
   BridgeTool/    stdio ⇄ HTTP bridge for MCP clients
+  scripts/       app icon layers and the DMG background, drawn in code
   project.yml    XcodeGen project definition
 server/, web/    original Node + React web version
 ```
