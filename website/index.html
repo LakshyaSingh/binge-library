@@ -259,12 +259,23 @@
       <p class="sub" data-rise>A real year from the person who made it. Yours gets a personality, your biggest binge, your top genre and service, a ranked Top 10, every month in posters, and a card to share.</p>
     </section>
 
+    <!-- 6b. Setup: install window and the first-run welcome -->
+    <section class="setup" id="setup" aria-label="Getting started">
+      <h2 class="h2" data-rise>Up and running in a minute.</h2>
+      <p class="sub" data-rise>Drag it into Applications, open it, and a short welcome walks you through the rest.</p>
+      <div class="setup-steps">
+        <figure data-rise><img src="assets/shots/setup-install.webp" alt="The Binge Library install window, with the app and the Applications folder on light cards and an arrow between them" loading="lazy" width="1320" height="896"><figcaption><b>1</b>Drag it into Applications.</figcaption></figure>
+        <figure data-rise><img src="assets/shots/setup-welcome.webp" alt="The welcome screen, with the Binge Library cards fanned open over a coral backdrop and a Get Started button" loading="lazy" width="1600" height="908"><figcaption><b>2</b>Open it, and say hello.</figcaption></figure>
+        <figure data-rise><img src="assets/shots/setup-connect.webp" alt="The Connect The Movie Database step, with a button to get a free key and a field to paste it" loading="lazy" width="1600" height="908"><figcaption><b>3</b>Paste your free TMDB key. It's checked before it's saved.</figcaption></figure>
+      </div>
+    </section>
+
     <!-- 7. Free -->
     <section class="free" aria-label="Pricing">
       <h2 class="h2" data-rise>Free. Open source. Yours.</h2>
       <div class="cards">
         <div class="card" data-rise><p class="card-k">No account</p><p>Your library and keys stay on your Mac. There's no server, and nothing to sign up for.</p></div>
-        <div class="card" data-rise><p class="card-k">One free key</p><p>Add a free TMDB key for posters and where to watch. A Gemini key is optional; without one, screenshots are read on your Mac.</p></div>
+        <div class="card" data-rise><p class="card-k">One free key</p><p>A free TMDB key brings posters and where to watch, and the welcome shows you where to get it. A Gemini key is optional; without one, screenshots are read on your Mac.</p></div>
         <div class="card" data-rise><p class="card-k">Open source</p><p>Every line is on GitHub. Read it, build it yourself, or send a pull request.</p></div>
       </div>
       <div class="cta-row center" data-rise>
@@ -273,7 +284,7 @@
           Download for Mac
         </a>
       </div>
-      <p class="meta center" data-rise>macOS 15 or later · Apple silicon and Intel · 7 MB</p>
+      <p class="meta center" data-rise>macOS 15 or later · Apple silicon and Intel · 8 MB</p>
     </section>
 
     <!-- 8. FAQ -->
@@ -282,6 +293,7 @@
       <div class="qs">
         <details data-rise><summary>How does it read my screenshots?</summary><div class="a"><p>With a Gemini key, Google's vision models read each image and find every title, including whole rows of posters. Without one, Apple's on-device text recognition does it, free and offline. Either way, every match is shown for a quick check before it's added.</p></div></details>
         <details data-rise><summary>Is my library private?</summary><div class="a"><p>Yes. Your library lives in a file on your Mac and your keys live in your Keychain. There's no account and no server. The app only talks to TMDB for title details, and to Gemini if you add a key.</p></div></details>
+        <details data-rise><summary>How do I install it?</summary><div class="a"><p>Open the download, and drag Binge Library onto the Applications folder in the window that appears. The first time you open it, a short welcome helps you add your free TMDB key and turn on alerts. If you already use Binge Library, choose Replace: your library, lists and keys are kept.</p></div></details>
         <details data-rise id="open-anyway"><summary>Why does macOS warn me the first time I open it?</summary><div class="a"><p>Binge Library isn't notarized by Apple yet, so macOS asks you to confirm once. Open it, click Done, then go to System Settings ▸ Privacy &amp; Security and click Open Anyway. After that it opens normally.</p></div></details>
         <details data-rise><summary>Which services does it know about?</summary><div class="a"><p>Netflix, Prime Video, Apple TV, Hulu, HBO Max, Disney+, Peacock and Paramount+, with where-to-watch data for your region from JustWatch via TMDB.</p></div></details>
         <details data-rise><summary>What does "works with AI agents" mean?</summary><div class="a"><p>Binge Library includes a Model Context Protocol server that only listens on your Mac. Agents such as Claude can search your library, add titles, mark seasons watched and get recommendations, using a key stored in your Keychain.</p></div></details>
