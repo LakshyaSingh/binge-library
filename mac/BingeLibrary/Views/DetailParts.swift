@@ -411,12 +411,18 @@ struct EpisodesRow: View {
     @Environment(AppModel.self) private var model
     let showID: Int
     let seasonCount: Int
+    /// The page's color, for the numbered card used when there's no artwork at all.
+    var tint: Color = Color(white: 0.2)
+    /// The show's YouTube videos: their frames add variety when TMDB has few backdrops.
+    var videoKeys: [String] = []
     let title: Title?
     let seasonLengths: [Int: Int]
 
     @State private var season = 0
     @State private var episodes: [TMDBEpisode] = []
     @State private var loading = false
+    /// The show's backdrops, fetched only if some episodes have no still.
+    @State private var backdrops: [String]?
 
     private var startSeason: Int {
         let next = title?.nextEpisodeToWatch?.season ?? 1
@@ -449,7 +455,8 @@ struct EpisodesRow: View {
                             .redacted(reason: .placeholder)
                         }
                         ForEach(episodes) { ep in
-                            EpisodeCard(episode: ep, title: title, seasonLength: seasonLengths[ep.season] ?? episodes.count)
+                            EpisodeCard(episode: ep, title: title, seasonLength: seasonLengths[ep.season] ?? episodes.count,
+                                        fallback: fallback(for: ep), tint: tint)
                                 .id(ep.id)
                         }
                     }
@@ -470,8 +477,30 @@ struct EpisodesRow: View {
             episodes = []
             if let eps = try? await model.tmdb.season(id: showID, number: season) {
                 withAnimation(AppModel.ui) { episodes = eps }
+                // Newer shows often have no episode stills on TMDB yet: borrow the show's backdrops.
+                if backdrops == nil, eps.contains(where: { $0.stillURL == nil }) {
+                    let found = (try? await model.tmdb.backdrops(type: "tv", id: showID)) ?? []
+                    withAnimation(AppModel.ui) { backdrops = found }
+                }
             }
         }
+    }
+}
+
+extension EpisodesRow {
+    /// Stand-in artwork: the show's backdrops, then frames from a quarter, half and
+    /// three quarters of the way through each of its videos.
+    private var pool: [String] {
+        (backdrops ?? []) + videoKeys.prefix(4).flatMap { key in (1...3).map { "https://i.ytimg.com/vi/\(key)/hq\($0).jpg" } }
+    }
+
+    /// A different image for each episode in turn, so neighbors don't repeat. With
+    /// fewer than three to rotate through, numbered cards look better than repeats.
+    fileprivate func fallback(for ep: TMDBEpisode) -> String? {
+        guard ep.stillURL == nil, backdrops != nil else { return nil }
+        let all = pool
+        guard all.count >= 3 else { return nil }
+        return all[(ep.number - 1 + (ep.season - 1) * 3) % all.count]
     }
 }
 
@@ -479,6 +508,8 @@ private struct EpisodeCard: View {
     let episode: TMDBEpisode
     let title: Title?
     let seasonLength: Int
+    var fallback: String? = nil
+    var tint: Color = Color(white: 0.2)
     @State private var hovering = false
 
     private var watched: Bool { title?.hasWatched(season: episode.season, episode: episode.number) ?? false }
@@ -490,8 +521,22 @@ private struct EpisodeCard: View {
                 .overlay {
                     if let still = episode.stillURL {
                         RemoteImage(still, maxPixel: 600).aspectRatio(contentMode: .fill)
+                    } else if let fallback {
+                        // The show's artwork, slightly dimmed so it reads as a stand-in.
+                        // YouTube frames are 4:3 with letterbox bars; a 4:3 box centered on
+                        // the card crops the bars away.
+                        RemoteImage(fallback, maxPixel: 800).aspectRatio(contentMode: .fill)
+                            .frame(width: 280, height: fallback.contains("ytimg") ? 210 : 158)
+                            .overlay(Color.black.opacity(0.2))
                     } else {
-                        Image(systemName: "tv").font(.largeTitle).foregroundStyle(.tertiary)
+                        // No artwork at all: the page's color with the episode number.
+                        LinearGradient(colors: [tint.opacity(0.9), tint.opacity(0.45)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                            .overlay(alignment: .bottomLeading) {
+                                Text("\(episode.number)")
+                                    .font(.system(size: 64, weight: .bold, design: .rounded))
+                                    .foregroundStyle(.white.opacity(0.85))
+                                    .padding(.horizontal, 16).padding(.bottom, 6)
+                            }
                     }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))

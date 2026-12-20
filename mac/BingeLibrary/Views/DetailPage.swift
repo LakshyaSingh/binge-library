@@ -211,7 +211,8 @@ struct DetailPage: View {
                 .opacity(appeared ? 1 : 0)
 
                 if info.isTV, let count = info.seasons, count > 0 {
-                    EpisodesRow(showID: info.tmdbID, seasonCount: count, title: libraryTitle,
+                    EpisodesRow(showID: info.tmdbID, seasonCount: count, tint: tint ?? Color(white: 0.25),
+                                videoKeys: extras.videos.map(\.key), title: libraryTitle,
                                 seasonLengths: extras.seasonLengths)
                         .padding(.top, 44)
                         .opacity(appeared ? 1 : 0)

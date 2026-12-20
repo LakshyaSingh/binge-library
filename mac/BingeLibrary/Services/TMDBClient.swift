@@ -345,6 +345,17 @@ struct TMDBClient {
         }
     }
 
+    private struct ImagesRaw: Decodable {
+        var backdrops: [Image]?
+        struct Image: Decodable { var filePath: String }
+    }
+
+    /// The title's backdrop images (textless first), for episodes that have no still yet.
+    func backdrops(type: String, id: Int) async throws -> [String] {
+        let r: ImagesRaw = try await get("\(type)/\(id)/images", ["include_image_language": "null,en"])
+        return (r.backdrops ?? []).prefix(12).map { "\(Self.img)/w780\($0.filePath)" }
+    }
+
     /// Every episode of one season, with stills.
     func season(id: Int, number: Int) async throws -> [TMDBEpisode] {
         let r: SeasonRaw = try await get("tv/\(id)/season/\(number)")
