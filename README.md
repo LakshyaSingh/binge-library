@@ -14,6 +14,12 @@ Free. Requires macOS 15 or later, on Apple silicon or Intel.
 
 Your keys stay in your Mac's Keychain, and your library stays on your Mac.
 
+## See it in motion
+
+<a href="https://binge-library.vercel.app/#film"><img src="docs/screenshots/film.webp" width="100%" alt="A preview of the Binge Library film: the icon's front card flips into a screenshot, its titles are found, the posters fly into the library, and the Severance page opens"></a>
+
+**[▶ Watch the full film](https://binge-library.vercel.app/#film)** (52 seconds, with sound)
+
 ![Binge Library showing the Up Next poster grid, with a sidebar of lists and streaming services](docs/screenshots/library.png)
 
 ## Screenshots
