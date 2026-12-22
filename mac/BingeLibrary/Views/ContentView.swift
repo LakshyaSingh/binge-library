@@ -237,6 +237,21 @@ struct DropOverlay: View {
     }
 }
 
+/// Every number in the sidebar, from one pass over the library.
+struct LibraryCounts {
+    var status: [WatchStatus: Int] = [:]
+    var platform: [Platform: Int] = [:]
+    var list: [String: Int] = [:]
+
+    init(_ titles: [Title]) {
+        for t in titles {
+            for s in WatchStatus.allCases where t.isIn(s) { status[s, default: 0] += 1 }
+            for p in t.allPlatforms { platform[p, default: 0] += 1 }
+            for id in Set(t.listIDs) { list[id, default: 0] += 1 }
+        }
+    }
+}
+
 struct Sidebar: View {
     @Environment(AppModel.self) private var model
     let titles: [Title]
@@ -246,13 +261,10 @@ struct Sidebar: View {
     @State private var deleting: ListsStore.List?
     @State private var draftName = ""
 
-    private var platforms: [Platform] {
-        let present = Set(titles.flatMap(\.allPlatforms))
-        return Platform.allCases.filter(present.contains)
-    }
-
     var body: some View {
         @Bindable var model = model
+        let counts = LibraryCounts(titles)
+        let platforms = Platform.allCases.filter { counts.platform[$0] != nil }
         List(selection: $model.selection) {
             Label("For You", systemImage: "sparkles")
                 .tag(SidebarItem.forYou)
@@ -265,7 +277,7 @@ struct Sidebar: View {
             Section("Library") {
                 ForEach(WatchStatus.allCases) { s in
                     Label(s.label, systemImage: s.symbol)
-                        .badge(titles.filter { $0.isIn(s) }.count)
+                        .badge(counts.status[s] ?? 0)
                         .tag(SidebarItem.status(s))
                 }
                 Label("All Titles", systemImage: "square.grid.2x2")
@@ -276,7 +288,7 @@ struct Sidebar: View {
             Section {
                 ForEach(lists.lists) { list in
                     Label(list.name, systemImage: list.symbol)
-                        .badge(titles.filter { $0.isInList(list.id) }.count)
+                        .badge(counts.list[list.id] ?? 0)
                         .tag(SidebarItem.list(list.id))
                         .contextMenu {
                             Button("Rename…") { renaming = list; draftName = list.name }
@@ -298,7 +310,7 @@ struct Sidebar: View {
                 Section("Platforms") {
                     ForEach(platforms) { p in
                         Label { Text(p.rawValue) } icon: { PlatformLogo(platform: p, size: 18) }
-                            .badge(titles.filter { $0.allPlatforms.contains(p) }.count)
+                            .badge(counts.platform[p] ?? 0)
                             .tag(SidebarItem.platform(p))
                     }
                 }

@@ -325,13 +325,30 @@ final class AppModel {
         defer { addingKeys.remove(key) }
 
         let details = try await tmdb.details(type: type, id: id)
+        let outcome = try await add(type: type, id: id, details: details, spottedOn: spottedOn, source: source, context: context)
+        try? context.save()
+        return outcome
+    }
+
+    /// Adds a title whose details are already loaded, unless it's in the library. The caller saves.
+    /// Without details (it was in the library when an import began), they're fetched if it has since been removed.
+    func add(type: String, id: Int, details: TMDBDetails?, spottedOn: Platform? = nil, source: String,
+             context: ModelContext) async throws -> AddOutcome {
+        func existing() throws -> Title? {
+            try context.fetch(FetchDescriptor<Title>(predicate: #Predicate { $0.tmdbID == id && $0.mediaType == type })).first
+        }
         if let t = try existing() { return .alreadyInLibrary(t) }
+        var loaded = details
+        if loaded == nil {
+            loaded = try await tmdb.details(type: type, id: id)
+            if let t = try existing() { return .alreadyInLibrary(t) }
+        }
+        guard let details = loaded else { throw TMDBError.http(0, "") }
         let title = Title(tmdbID: id, mediaType: type, name: details.title)
         title.apply(details)
         title.platform = spottedOn
         title.source = source
         context.insert(title)
-        try? context.save()
         return .added(title)
     }
 

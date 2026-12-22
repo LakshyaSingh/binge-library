@@ -54,14 +54,19 @@ struct LibraryView: View {
     }
 
     private func shown(from base: [Title]) -> [Title] {
-        base.filter { t in activeGenre.map { $0.matches(names: t.genres) } ?? true }
-        .sorted { a, b in
-            switch sort {
-            case .added: a.addedAt > b.addedAt
-            case .rating: (a.rating ?? 0) > (b.rating ?? 0)
-            case .title: a.name.localizedStandardCompare(b.name) == .orderedAscending
-            case .year: (a.year ?? 0) > (b.year ?? 0)
-            }
+        Self.sorted(base.filter { t in activeGenre.map { $0.matches(names: t.genres) } ?? true }, by: sort)
+    }
+
+    /// Reads each title's sort value once; reading it from the database on every comparison is slow.
+    static func sorted(_ titles: [Title], by sort: LibrarySort) -> [Title] {
+        func by<K>(_ key: (Title) -> K, _ before: (K, K) -> Bool) -> [Title] {
+            titles.map { (key($0), $0) }.sorted { before($0.0, $1.0) }.map(\.1)
+        }
+        return switch sort {
+        case .added: by(\.addedAt, >)
+        case .rating: by({ $0.rating ?? 0 }, >)
+        case .title: by(\.name) { $0.localizedStandardCompare($1) == .orderedAscending }
+        case .year: by({ $0.year ?? 0 }, >)
         }
     }
 

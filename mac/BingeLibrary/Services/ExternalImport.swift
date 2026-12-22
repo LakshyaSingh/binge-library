@@ -12,7 +12,7 @@ import SwiftData
 /// Files named like a watchlist become Up Next; everything else is marked Watched. Ratings become stars.
 @MainActor
 enum ExternalImport {
-    struct Entry {
+    struct Entry: Sendable {
         var title: String
         var year: Int?
         var type: String?          // "movie" / "tv" when the export says
@@ -139,33 +139,78 @@ enum ExternalImport {
 
     // MARK: Adding
 
+    /// How many titles are looked up at once. Nearly all of an import is waiting on the network.
+    private static let lookups = 16
+
+    private enum Lookup: Sendable {
+        case found(type: String, id: Int, details: TMDBDetails?)   // no details: it was already in the library
+        case notFound
+    }
+
     /// Finds each entry on TMDB and adds it (or updates it if it's already in the library).
+    ///
+    /// Lookups run side by side, but titles are added strictly in the order given, so Recently Added
+    /// and entries that turn out to be the same title come out as if they were done one by one.
     static func run(_ entries: [Entry], model: AppModel, context: ModelContext,
                     progress: @escaping (Int, Int) -> Void) async -> Summary {
         var summary = Summary()
-        for (i, e) in entries.enumerated() {
-            progress(i, entries.count)
-            guard let match = await resolve(e, tmdb: model.tmdb) else { summary.notFound.append(e.title); continue }
-            do {
-                let outcome = try await model.add(match, spottedOn: nil, source: "import", context: context)
-                let t: Title
-                switch outcome {
-                case .added(let added): t = added; summary.added += 1
-                case .alreadyInLibrary(let existing): t = existing; summary.updated += 1
+        let tmdb = model.tmdb
+        let library = Set(((try? context.fetch(FetchDescriptor<Title>())) ?? []).map { "\($0.mediaType):\($0.tmdbID)" })
+        var waiting: [Int: Lookup] = [:]
+        var applied = 0, done = 0, next = 0
+        progress(0, entries.count)
+
+        await withTaskGroup(of: (Int, Lookup).self) { group in
+            func launch() {
+                guard next < entries.count else { return }
+                let i = next, e = entries[i]
+                next += 1
+                group.addTask { (i, await lookup(e, library: library, tmdb: tmdb)) }
+            }
+            for _ in 0..<min(lookups, entries.count) { launch() }
+            while let (i, result) = await group.next() {
+                waiting[i] = result
+                done += 1
+                progress(done, entries.count)
+                launch()
+                while let ready = waiting.removeValue(forKey: applied) {
+                    let e = entries[applied]
+                    applied += 1
+                    guard case .found(let type, let id, let details) = ready,
+                          let outcome = try? await model.add(type: type, id: id, details: details, source: "import", context: context) else {
+                        summary.notFound.append(e.title)
+                        continue
+                    }
+                    let t: Title
+                    switch outcome {
+                    case .added(let added): t = added; summary.added += 1
+                    case .alreadyInLibrary(let existing): t = existing; summary.updated += 1
+                    }
+                    if e.watched && t.status != .watched { t.status = .watched }
+                    if e.stars > 0 && t.stars == 0 { t.stars = e.stars }
+                    if applied % 25 == 0 { try? context.save() }
                 }
-                if e.watched && t.status != .watched { t.status = .watched }
-                if e.stars > 0 && t.stars == 0 { t.stars = e.stars }
-            } catch {
-                summary.notFound.append(e.title)
             }
         }
-        progress(entries.count, entries.count)
         try? context.save()
         return summary
     }
 
-    private static func resolve(_ e: Entry, tmdb: TMDBClient) async -> TMDBResult? {
-        if let id = e.tmdbID, let type = e.type, let r = try? await tmdb.lookup(type: type, id: id) { return r }
+    /// The network half of adding one entry: which title it is and, if it's new, its details.
+    nonisolated private static func lookup(_ e: Entry, library: Set<String>, tmdb: TMDBClient) async -> Lookup {
+        // Trakt exports carry TMDB ids, so the details are the only request needed.
+        if let id = e.tmdbID, let type = e.type {
+            if library.contains("\(type):\(id)") { return .found(type: type, id: id, details: nil) }
+            if let d = try? await tmdb.details(type: type, id: id) { return .found(type: type, id: id, details: d) }
+        }
+        guard let match = await resolve(e, tmdb: tmdb) else { return .notFound }
+        let type = match.mediaType, id = match.tmdbID
+        if library.contains(match.id) { return .found(type: type, id: id, details: nil) }
+        guard let d = try? await tmdb.details(type: type, id: id) else { return .notFound }
+        return .found(type: type, id: id, details: d)
+    }
+
+    nonisolated private static func resolve(_ e: Entry, tmdb: TMDBClient) async -> TMDBResult? {
         if let imdb = e.imdbID, let r = try? await tmdb.find(imdbID: imdb) { return r }
         let results = (try? await tmdb.search(e.title, type: e.type ?? "movie", year: e.year)) ?? []
         if let best = results.first(where: { $0.year == e.year }) ?? results.first { return best }

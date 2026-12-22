@@ -186,7 +186,14 @@ struct TMDBClient {
         }
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.timeoutInterval = 20
-        let (data, response) = try await URLSession.shared.data(for: request)
+        var (data, response) = try await URLSession.shared.data(for: request)
+        // Too many requests at once: wait as long as TMDB asks (at least a second), then try again.
+        for attempt in 1...4 {
+            guard let http = response as? HTTPURLResponse, http.statusCode == 429 else { break }
+            let asked = http.value(forHTTPHeaderField: "Retry-After").flatMap(Double.init) ?? 0
+            try await Task.sleep(for: .seconds(min(max(asked, Double(attempt)), 10) + .random(in: 0...0.5)))
+            (data, response) = try await URLSession.shared.data(for: request)
+        }
         let code = (response as? HTTPURLResponse)?.statusCode ?? 0
         if code == 401 { throw TMDBError.badKey }
         guard (200..<300).contains(code) else { throw TMDBError.http(code, String(decoding: data, as: UTF8.self)) }

@@ -86,11 +86,15 @@ enum Genre: String, CaseIterable, Identifiable {
         }
     }
 
-    func matches(names: [String]) -> Bool { names.contains { tmdbNames.contains($0) } }
-    func matches(ids: [Int]) -> Bool { ids.contains { tmdbIDs.contains($0) } }
+    /// Name or id → its group. Built once: these run for every title each time a list redraws.
+    private static let byName = Dictionary(uniqueKeysWithValues: allCases.flatMap { g in g.tmdbNames.map { ($0, g) } })
+    private static let byID = Dictionary(uniqueKeysWithValues: allCases.flatMap { g in g.tmdbIDs.map { ($0, g) } })
 
-    static func groups(names: [String]) -> Set<Genre> { Set(allCases.filter { $0.matches(names: names) }) }
-    static func groups(ids: [Int]) -> Set<Genre> { Set(allCases.filter { $0.matches(ids: ids) }) }
+    func matches(names: [String]) -> Bool { names.contains { Self.byName[$0] == self } }
+    func matches(ids: [Int]) -> Bool { ids.contains { Self.byID[$0] == self } }
+
+    static func groups(names: [String]) -> Set<Genre> { Set(names.compactMap { byName[$0] }) }
+    static func groups(ids: [Int]) -> Set<Genre> { Set(ids.compactMap { byID[$0] }) }
 }
 
 /// What the genre filter is set to. Stored as a string so @AppStorage can keep it; "" means all genres.
