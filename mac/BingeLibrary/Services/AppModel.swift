@@ -99,7 +99,6 @@ final class AppModel {
     var omdbKey: String = Keychain.get("omdb") ?? ""
     var selection: SidebarItem? = .status(.want)
     var reviewItems: [ReviewItem] = []
-    var lastError: String?
     /// Opens the main window if it's closed (set at launch by WindowCommands).
     var openMainWindow: (() -> Void)?
     /// Bumped by Edit ▸ Find (⌘F) to put the cursor in the toolbar search field.

@@ -781,57 +781,6 @@ private struct BigStatusButton: View {
     }
 }
 
-/// The standard segmented control: familiar, keyboard-accessible, and read correctly by VoiceOver.
-private struct StatusControl: View {
-    @Bindable var title: Title
-
-    var body: some View {
-        Picker("Status", selection: Binding(get: { title.status },
-                                            set: { new in withAnimation(AppModel.motion) { title.status = new } })) {
-            ForEach(WatchStatus.allCases) { s in
-                Label(s.label, systemImage: s.symbol).tag(s)
-            }
-        }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-        .controlSize(.extraLarge)
-        .fixedSize()
-        .help("Watching status")
-    }
-}
-
-/// Thumbs up / thumbs down. Click the active one again to clear it.
-struct OpinionControl: View {
-    @Bindable var title: Title
-    var controlSize: ControlSize = .extraLarge
-
-    var body: some View {
-        HStack(spacing: 6) {
-            button(.liked, symbol: "hand.thumbsup", help: "I like this. Recommendations lean toward titles like it.")
-            button(.disliked, symbol: "hand.thumbsdown", help: "Not for me. It won’t be used for recommendations.")
-        }
-    }
-
-    private func button(_ opinion: Opinion, symbol: String, help: String) -> some View {
-        let active = title.opinion == opinion
-        return Button {
-            withAnimation(AppModel.ui) { title.opinion = active ? .none : opinion }
-        } label: {
-            Image(systemName: active ? symbol + ".fill" : symbol)
-                .contentTransition(.symbolEffect(.replace))
-                .symbolEffect(.bounce, value: active)
-                .frame(minWidth: 18)
-        }
-        .buttonStyle(.bordered)
-        .tint(active ? (opinion == .liked ? .accentColor : .secondary) : nil)
-        .controlSize(controlSize)
-        .help(active ? "\(help) Click again to clear." : help)
-        .accessibilityLabel(opinion.label)
-        .accessibilityValue(active ? "Selected" : "Not selected")
-        .accessibilityAddTraits(active ? .isSelected : [])
-    }
-}
-
 private struct WhereToWatch: View {
     let info: ShowInfo
     let title: Title?
@@ -956,13 +905,6 @@ private struct ProviderTile: View {
         .accessibilityLabel("\(name), \(caption)")
         .accessibilityHint("Opens this title in \(name)")
     }
-}
-
-/// Type-erased button style so a single button can switch between prominent and bordered.
-struct AnyPrimitiveButtonStyle: PrimitiveButtonStyle {
-    private let make: (Configuration) -> AnyView
-    init<S: PrimitiveButtonStyle>(_ style: S) { make = { AnyView(style.makeBody(configuration: $0)) } }
-    func makeBody(configuration: Configuration) -> some View { make(configuration) }
 }
 
 /// Simple wrapping layout.

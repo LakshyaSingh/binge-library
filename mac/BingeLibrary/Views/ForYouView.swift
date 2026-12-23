@@ -4,7 +4,6 @@ import SwiftData
 /// Recommendations based on everything in the library.
 struct ForYouView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.modelContext) private var context
     let titles: [Title]
     @State private var recommender = Recommender.shared
     @AppStorage("forYouType") private var type: TypeFilter = .all

@@ -96,8 +96,3 @@ enum Genre: String, CaseIterable, Identifiable {
     static func groups(names: [String]) -> Set<Genre> { Set(names.compactMap { byName[$0] }) }
     static func groups(ids: [Int]) -> Set<Genre> { Set(ids.compactMap { byID[$0] }) }
 }
-
-/// What the genre filter is set to. Stored as a string so @AppStorage can keep it; "" means all genres.
-extension Genre {
-    static func stored(_ raw: String) -> Genre? { Genre(rawValue: raw) }
-}

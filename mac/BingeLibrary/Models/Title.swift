@@ -11,7 +11,6 @@ struct WatchProviders: Codable, Hashable {
     var rent: [ProviderInfo] = []
     var buy: [ProviderInfo] = []
     var link: String?
-    var isEmpty: Bool { stream.isEmpty && rent.isEmpty && buy.isEmpty }
 }
 
 enum WatchStatus: String, CaseIterable, Identifiable {
@@ -42,13 +41,6 @@ enum Opinion: String, CaseIterable, Identifiable {
         case .none: "No Rating"
         case .liked: "I Like This"
         case .disliked: "Not for Me"
-        }
-    }
-    var symbol: String {
-        switch self {
-        case .none: "hand.thumbsup.slash"
-        case .liked: "hand.thumbsup.fill"
-        case .disliked: "hand.thumbsdown.fill"
         }
     }
 }

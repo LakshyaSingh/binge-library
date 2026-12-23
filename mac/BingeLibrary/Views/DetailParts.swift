@@ -81,17 +81,6 @@ struct FactsStrip: View {
     }
 }
 
-/// "Ends at 10:42 PM", kept current while the page is open.
-struct EndsAt: View {
-    let minutes: Int
-
-    var body: some View {
-        TimelineView(.everyMinute) { context in
-            Text(context.date.addingTimeInterval(TimeInterval(minutes * 60)), format: .dateTime.hour().minute())
-        }
-    }
-}
-
 // MARK: Episode progress
 
 /// "Next: S2 E4" with a button to mark it watched (and a way to step back).
@@ -420,7 +409,6 @@ struct EpisodesRow: View {
 
     @State private var season = 0
     @State private var episodes: [TMDBEpisode] = []
-    @State private var loading = false
     /// The show's backdrops, fetched only if some episodes have no still.
     @State private var backdrops: [String]?
 

@@ -383,12 +383,6 @@ struct TMDBClient {
         return nil
     }
 
-    /// A title by TMDB id, as a search result (for imports that already carry TMDB ids, like Trakt).
-    func lookup(type: String, id: Int) async throws -> TMDBResult {
-        let r: Raw = try await get("\(type)/\(id)")
-        return result(r, type: type)
-    }
-
     /// Official YouTube trailer if there is one, then any trailer, then a teaser.
     private static func bestTrailer(_ videos: [Raw.Video]) -> String? {
         let yt = videos.filter { $0.site == "YouTube" }

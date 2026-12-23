@@ -56,8 +56,6 @@
   --color-tertiary: var(--tertiary);
   --color-separator: var(--separator);
   --color-blue: var(--blue);
-  --color-blue-hover: var(--blue-hover);
-  --color-link: var(--link);
   --color-danger: var(--danger);
   --color-success: var(--success);
 }
