@@ -471,7 +471,7 @@ struct DetailPage: View {
             if let first = platforms.first, let url = link(first) {
                 Link(destination: url) {
                     HStack(spacing: 8) {
-                        PlatformLogo(platform: first, size: 20)
+                        if ServiceLogos.added { PlatformLogo(platform: first, size: 20) }
                         Text("Open in \(first.rawValue)")
                     }
                     .font(.headline)
@@ -849,7 +849,7 @@ private struct WhereToWatch: View {
     }
 }
 
-/// A service tile: logo, name and how it's offered. Streaming tiles are
+/// A service tile: mark, name and how it's offered. Streaming tiles are
 /// filled so they read first; rent and buy tiles are outlined.
 private struct ProviderTile: View {
     let name: String
@@ -868,18 +868,19 @@ private struct ProviderTile: View {
             HStack(spacing: 12) {
                 Group {
                     if let platform {
-                        // Bundled full-resolution logo for the major services…
                         PlatformLogo(platform: platform, size: logoSize)
-                    } else {
-                        // …and TMDB's 300 px logo for everyone else.
+                    } else if ServiceLogos.added, let logo {
+                        // With your own logos in place, TMDB's 300 px ones fill in for everyone else.
                         let r = RoundedRectangle(cornerRadius: logoSize * 0.225, style: .continuous)
                         ZStack {
                             r.fill(.quaternary)
-                            if let logo { RemoteImage(logo.tmdbSize("w300"), maxPixel: 300) }
+                            RemoteImage(logo.tmdbSize("w300"), maxPixel: 300)
                         }
                         .frame(width: logoSize, height: logoSize)
                         .clipShape(r)
                         .overlay(r.strokeBorder(.primary.opacity(0.12), lineWidth: 0.5))
+                    } else {
+                        ServiceTile(size: logoSize)
                     }
                 }
                 VStack(alignment: .leading, spacing: 2) {

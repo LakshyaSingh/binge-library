@@ -136,9 +136,22 @@ private struct ServicesPane: View {
                     .disabled(tmdb.isEmpty && gemini.isEmpty && omdb.isEmpty)
                     if let status { Text(status).font(.callout).foregroundStyle(.secondary) }
                 }
-                Text("Keys are stored in your Mac’s Keychain. This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming availability from JustWatch.")
+                Text("Keys are stored in your Mac’s Keychain.")
                     .font(.caption).foregroundStyle(.secondary)
             }
+
+            Section {
+                VStack(alignment: .leading, spacing: 8) {
+                    Link(destination: URL(string: "https://www.themoviedb.org")!) {
+                        Image("TMDB").resizable().aspectRatio(contentMode: .fit).frame(height: 12)
+                    }
+                    .help("Open themoviedb.org")
+                    .accessibilityLabel("TMDB")
+                    Text("This application uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.")
+                    Text("Streaming availability from JustWatch. Service names are trademarks of their owners.")
+                }
+                .font(.caption).foregroundStyle(.secondary)
+            } header: { Text("Credits") }
         }
         .formStyle(.grouped)
         .settingsPaneSize()

@@ -76,7 +76,27 @@ enum Platform: String, CaseIterable, Identifiable, Codable {
     }
 }
 
-/// The service's official logo (from TMDB, bundled at 332 px), as a small rounded tile.
+/// Service logos belong to their owners, so the app doesn't include any: it shows each service's
+/// name with a plain mark in its color. Images you put in Application Support/Binge Library/Logos
+/// (Netflix.png, PrimeVideo.png, …) are used on this Mac instead.
+@MainActor
+enum ServiceLogos {
+    static let folder = URL.applicationSupportDirectory.appending(path: "Binge Library/Logos", directoryHint: .isDirectory)
+    private static let images: [Platform: NSImage] = {
+        var out: [Platform: NSImage] = [:]
+        for p in Platform.allCases {
+            out[p] = NSImage(contentsOf: folder.appending(path: p.logoFile + ".png"))
+        }
+        return out
+    }()
+
+    /// Whether you've added logos of your own.
+    static var added: Bool { !images.isEmpty }
+    static func image(_ p: Platform) -> NSImage? { images[p] }
+}
+
+/// A service's mark beside its name: your own logo if you've added one, otherwise a dot in the
+/// service's color, or a colored tile at large sizes.
 struct PlatformLogo: View {
     let platform: Platform
     var size: CGFloat = 16
@@ -87,12 +107,31 @@ struct PlatformLogo: View {
         Group {
             if let cg = LogoCache.image(platform, size: size) {
                 Image(decorative: cg, scale: LogoCache.scale)
+            } else if size >= 24 {
+                ServiceTile(color: platform.markColor, size: size)
             } else {
-                Image(platform.logoAsset).resizable().aspectRatio(contentMode: .fill)
+                Circle().fill(platform.color).frame(width: 8, height: 8)
             }
         }
-        .frame(width: size, height: size)
+        .frame(width: ServiceLogos.image(platform) == nil && size < 24 ? 8 : size, height: size)
         .accessibilityHidden(true)   // the service name is always shown or spoken alongside
+    }
+}
+
+/// A plain tile that stands for any streaming service. The name beside it says which one.
+struct ServiceTile: View {
+    var color: Color?
+    let size: CGFloat
+
+    var body: some View {
+        let r = RoundedRectangle(cornerRadius: size * 0.225, style: .continuous)
+        Image(systemName: "play.tv.fill")
+            .font(.system(size: size * 0.42, weight: .medium))
+            .foregroundStyle(.white)
+            .frame(width: size, height: size)
+            .background(r.fill(color ?? Color(white: 0.32)))
+            .overlay(r.strokeBorder(.white.opacity(0.12), lineWidth: 0.5))
+            .accessibilityHidden(true)
     }
 }
 
@@ -104,7 +143,7 @@ enum LogoCache {
     static func image(_ p: Platform, size: CGFloat) -> CGImage? {
         let key = "\(p.rawValue)|\(size)"
         if let hit = cache[key] { return hit }
-        guard let source = NSImage(named: p.logoAsset)?.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+        guard let source = ServiceLogos.image(p)?.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
         let px = Int((size * scale).rounded())
         guard let ctx = CGContext(data: nil, width: px, height: px, bitsPerComponent: 8, bytesPerRow: 0,
                                   space: CGColorSpace(name: CGColorSpace.sRGB)!,
@@ -128,7 +167,7 @@ enum LogoCache {
     }
 }
 
-/// Logo and name together.
+/// Mark and name together.
 struct PlatformLabel: View {
     let platform: Platform
     var logoSize: CGFloat = 14
@@ -141,20 +180,29 @@ struct PlatformLabel: View {
 }
 
 extension Platform {
-    var logoAsset: String {
+    /// File name of your own logo for this service, without the extension.
+    var logoFile: String {
         switch self {
-        case .netflix: "Logos/Netflix"
-        case .prime: "Logos/PrimeVideo"
-        case .appleTV: "Logos/AppleTV"
-        case .hulu: "Logos/Hulu"
-        case .max: "Logos/HBOMax"
-        case .disney: "Logos/DisneyPlus"
-        case .peacock: "Logos/Peacock"
-        case .paramount: "Logos/ParamountPlus"
+        case .netflix: "Netflix"
+        case .prime: "PrimeVideo"
+        case .appleTV: "AppleTV"
+        case .hulu: "Hulu"
+        case .max: "HBOMax"
+        case .disney: "DisneyPlus"
+        case .peacock: "Peacock"
+        case .paramount: "ParamountPlus"
         }
     }
 
-    /// 16-pt rounded logo for menus and pop-up buttons, where images show at their natural size.
+    /// Tile color; services whose brand color is black or white use a dark gray.
+    var markColor: Color {
+        switch self {
+        case .appleTV, .peacock: Color(white: 0.32)
+        default: color
+        }
+    }
+
+    /// 16-pt mark for menus and pop-up buttons, where images show at their natural size.
     @MainActor var menuIcon: NSImage { MenuIcons.icon(for: self) }
 }
 
@@ -165,8 +213,14 @@ private enum MenuIcons {
         if let hit = cache[p] { return hit }
         let size = NSSize(width: 16, height: 16)
         let image = NSImage(size: size, flipped: false) { rect in
-            NSBezierPath(roundedRect: rect, xRadius: 3.6, yRadius: 3.6).addClip()
-            NSImage(named: p.logoAsset)?.draw(in: rect)
+            if let logo = ServiceLogos.image(p) {
+                NSBezierPath(roundedRect: rect, xRadius: 3.6, yRadius: 3.6).addClip()
+                logo.draw(in: rect)
+            } else {
+                // labelColor follows light and dark mode for the services with no color of their own.
+                (p == .appleTV || p == .peacock ? NSColor.labelColor : NSColor(p.color)).setFill()
+                NSBezierPath(ovalIn: rect.insetBy(dx: 4, dy: 4)).fill()
+            }
             return true
         }
         cache[p] = image
@@ -174,7 +228,7 @@ private enum MenuIcons {
     }
 }
 
-/// Menu item / picker row: logo and name.
+/// Menu item / picker row: mark and name.
 struct PlatformMenuLabel: View {
     let platform: Platform
     var prefix: String = ""

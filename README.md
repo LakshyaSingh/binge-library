@@ -133,4 +133,11 @@ server/, web/    original Node + React web version
 ---
 
 ## Credits
-This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming availability data is from JustWatch via TMDB. Screenshot recognition uses Google Gemini or Apple's Vision framework.
+<a href="https://www.themoviedb.org"><img src="website/assets/tmdb.svg" height="12" alt="TMDB"></a>
+
+This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB. Streaming availability data is from JustWatch via TMDB. Screenshot recognition uses Google Gemini or Apple's Vision framework.
+
+Netflix, Prime Video, Apple TV, Hulu, HBO Max, Disney+, Peacock and Paramount+ are trademarks of their owners. Binge Library isn't affiliated with or endorsed by any of them, and doesn't include their logos. If you'd like icons in your own copy, put PNG files named `Netflix`, `PrimeVideo`, `AppleTV`, `Hulu`, `HBOMax`, `DisneyPlus`, `Peacock` and `ParamountPlus` in `~/Library/Application Support/Binge Library/Logos`.
+
+## License
+The code is available under the [MIT License](LICENSE). Posters, stills, trademarks and other third-party material aren't covered; see [NOTICE](NOTICE.md).

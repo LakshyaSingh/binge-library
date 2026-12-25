@@ -322,7 +322,7 @@ private struct KindLabel: View {
     }
 }
 
-/// The open-in-service button, with the service's logo.
+/// The open-in-service button, with your own logo for the service if you've added one.
 private struct OpenInService: View {
     let platform: Platform
     let url: URL
@@ -332,7 +332,7 @@ private struct OpenInService: View {
             LinkResolver.openInBestApp(url)
         } label: {
             HStack(spacing: 8) {
-                PlatformLogo(platform: platform, size: large ? 20 : 16)
+                if ServiceLogos.added { PlatformLogo(platform: platform, size: large ? 20 : 16) }
                 Text("Open in \(platform.rawValue)")
             }
         }

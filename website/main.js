@@ -226,12 +226,12 @@
   // s2: posters get their services
   show(1);
   ft.fromTo(".sp", { autoAlpha: 0, y: 40 }, { autoAlpha: 1, y: 0, duration: 0.14, stagger: 0.03 }, 1.08)
-    .fromTo(".sp .badge", { scale: 0, rotation: -30 }, { scale: 1, rotation: 0, duration: 0.12, stagger: 0.04, ease: "back.out(2.2)" }, 1.32)
-    .fromTo("#s2services img", { autoAlpha: 0, y: 14 }, { autoAlpha: 1, y: 0, duration: 0.08, stagger: 0.02 }, 1.55);
+    .fromTo(".sp .badge", { autoAlpha: 0, scale: 0.6 }, { autoAlpha: 1, scale: 1, duration: 0.12, stagger: 0.04, ease: "back.out(2.2)" }, 1.32)
+    .fromTo("#s2services .svc", { autoAlpha: 0, y: 14 }, { autoAlpha: 1, y: 0, duration: 0.08, stagger: 0.02 }, 1.55);
 
   // s3: the cursor clicks "Open in Apple TV"
   show(2);
-  ft.fromTo("#s3cursor", { autoAlpha: 0, left: "72%", top: "92%" }, { autoAlpha: 1, left: "21.6%", top: "70%", duration: 0.26, ease: "power2.inOut" }, 2.18)
+  ft.fromTo("#s3cursor", { autoAlpha: 0, left: "72%", top: "92%" }, { autoAlpha: 1, left: "21.6%", top: "63%", duration: 0.26, ease: "power2.inOut" }, 2.18)
     .to("#s3cursor", { scale: 0.82, duration: 0.03, yoyo: true, repeat: 1 }, 2.46)
     .fromTo("#s3ring", { autoAlpha: 0, scale: 1.3 }, { autoAlpha: 1, scale: 1, duration: 0.1, ease: "back.out(2)" }, 2.48)
     .fromTo("#s3toast", { autoAlpha: 0, y: 20 }, { autoAlpha: 1, y: 0, duration: 0.1 }, 2.58);

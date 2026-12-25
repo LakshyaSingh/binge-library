@@ -345,7 +345,7 @@ struct YearInReviewView: View {
         return VStack(alignment: .leading, spacing: 14) {
             Text("Your top service").font(.headline).foregroundStyle(.white.opacity(0.85))
             HStack(spacing: 14) {
-                PlatformLogo(platform: top.0, size: 48)
+                if ServiceLogos.added { PlatformLogo(platform: top.0, size: 48) }
                 Text(top.0.rawValue).font(.system(size: 40, weight: .heavy)).tracking(-0.8)
             }
             Text("\(top.1) of your titles stream there").font(.title3.weight(.semibold)).foregroundStyle(.white.opacity(0.85))
@@ -354,7 +354,7 @@ struct YearInReviewView: View {
                 ForEach(Array(s.topServices.dropFirst().enumerated()), id: \.offset) { i, item in
                     HStack(spacing: 10) {
                         Text("\(i + 2)").font(.headline).monospacedDigit().frame(width: 18, alignment: .leading).foregroundStyle(.white.opacity(0.7))
-                        PlatformLogo(platform: item.0, size: 24)
+                        if ServiceLogos.added { PlatformLogo(platform: item.0, size: 24) }
                         Text(item.0.rawValue).font(.body.weight(.medium))
                         Spacer()
                         Text("\(item.1) title\(item.1 == 1 ? "" : "s")").monospacedDigit().foregroundStyle(.white.opacity(0.8))

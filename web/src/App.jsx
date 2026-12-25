@@ -89,7 +89,8 @@ export default function App() {
 
       <footer className="border-t border-separator bg-bg-alt">
         <p className="mx-auto max-w-[1080px] px-4 py-5 text-[12px] text-tertiary sm:px-6">
-          Movie and TV data from TMDB. Streaming availability from JustWatch. This product uses the TMDB API but is not endorsed or certified by TMDB.
+          <a href="https://www.themoviedb.org" className="mb-2 block w-fit"><img src="/tmdb.svg" alt="TMDB" className="h-3" /></a>
+          This application uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB. Streaming availability from JustWatch.
         </p>
       </footer>
 
