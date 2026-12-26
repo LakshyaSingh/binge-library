@@ -18,9 +18,9 @@ Your keys stay in your Mac's Keychain, and your library stays on your Mac.
 
 ## See it in motion
 
-<a href="https://binge-library.vercel.app/#film"><img src="docs/screenshots/film.webp" width="100%" alt="A preview of the Binge Library film: the icon's front card flips into a screenshot, its titles are found, the posters fly into the library, and the Severance page opens"></a>
+<a href="https://binge-library.vercel.app/#film"><img src="docs/screenshots/film.webp" width="100%" alt="A preview of the Binge Library film: a screenshot falls flat and its posters stand up, a chain of poster dominoes races through a red studio, thousands of posters fall to spell 1,020, and the last cards land as the app icon"></a>
 
-**[▶ Watch the full film](https://binge-library.vercel.app/#film)** (52 seconds, with sound)
+**[▶ Watch the full film](https://binge-library.vercel.app/#film)** (48 seconds, with sound)
 
 ![Binge Library showing the Up Next poster grid, with a sidebar of lists and streaming services](docs/screenshots/library.png)
 
