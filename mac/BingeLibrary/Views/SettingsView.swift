@@ -78,6 +78,8 @@ private struct GeneralPane: View {
                 }
                 if let status { Text(status).font(.caption).foregroundStyle(.secondary) }
             } header: { Text("Import") }
+
+            SoftwareUpdateSection()
         }
         .formStyle(.grouped)
         .settingsPaneSize()
@@ -95,6 +97,35 @@ private struct GeneralPane: View {
                 importStatus = summary.text + (summary.notFound.isEmpty ? "" : " Not found: " + summary.notFound.prefix(5).joined(separator: ", ") + (summary.notFound.count > 5 ? "…" : ""))
             }
         }
+    }
+}
+
+/// New versions of the app itself (the Updates page is about shows).
+private struct SoftwareUpdateSection: View {
+    @State private var updater = SoftwareUpdater.shared
+
+    private var version: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+    }
+
+    var body: some View {
+        Section {
+            LabeledContent("Binge Library \(version)") {
+                Button("Check Now") { updater.checkNow() }.disabled(!updater.canCheck)
+            }
+            if updater.isAvailable {
+                Toggle("Check for new versions automatically", isOn: $updater.checksAutomatically)
+                Toggle("Install new versions automatically", isOn: $updater.installsAutomatically)
+                    .disabled(!updater.checksAutomatically)
+                Text(!updater.checksAutomatically ? "Choose Check Now to look for a new version."
+                     : updater.installsAutomatically ? "Binge Library asks GitHub once a day. New versions are installed when you quit the app."
+                     : "Binge Library asks GitHub once a day, and shows you new versions before installing them.")
+                    .font(.caption).foregroundStyle(.secondary)
+            } else {
+                Text("This copy was built from the source code and doesn’t update itself.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        } header: { Text("Software Update") }
     }
 }
 

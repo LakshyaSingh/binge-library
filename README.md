@@ -14,6 +14,8 @@ Free. Requires macOS 15 or later, on Apple silicon or Intel.
 
 Your keys stay in your Mac's Keychain, and your library stays on your Mac.
 
+**Updates:** Binge Library checks for new versions once a day and installs them when you quit, keeping your library and keys. Turn that off in **Settings ▸ General**, or check yourself with **Binge Library ▸ Check for Updates…**. Version 1.5.2 and earlier can't do this, so download the latest version once by hand.
+
 ## See it in motion
 
 <a href="https://binge-library.vercel.app/#film"><img src="docs/screenshots/film.webp" width="100%" alt="A preview of the Binge Library film: the icon's front card flips into a screenshot, its titles are found, the posters fly into the library, and the Severance page opens"></a>
@@ -94,6 +96,7 @@ In **Settings ▸ AI Agents**, turn on "Let AI agents use your library", then cl
 ## For developers
 - **Build and install:** with Xcode 16+ and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`), run `mac/install.sh`. To build with your own Apple developer account, change `DEVELOPMENT_TEAM` and the bundle ID in `mac/project.yml`.
 - **Make a release DMG:** run `mac/make-dmg.sh`. It builds a universal, ad-hoc signed DMG into `dist/` and lays out the install window through Finder, so the first run asks to let Terminal control Finder. The background art is drawn by `mac/scripts/make-dmg-background.swift`.
+- **App updates:** installed copies update themselves with [Sparkle](https://sparkle-project.org). `make-dmg.sh` also writes `dist/appcast.xml`, a signed feed that must be attached to every GitHub release next to the DMG. If you publish your own fork, change `SUFeedURL` and `SUPublicEDKey` in `mac/project.yml`.
 - **Web version:** the original Node + React app is in `server/` and `web/`. To run it: `cp .env.example .env`, add your keys, then `npm install && npm start`.
 
 ---
@@ -108,6 +111,7 @@ In **Settings ▸ AI Agents**, turn on "Let AI agents use your library", then cl
 | Recognition | Gemini vision API (model fallback chain); Apple Vision OCR |
 | Metadata | TMDB API: search, details, seasons and episodes, watch providers, videos, recommendations; OMDb for critic scores |
 | Agent server | Network.framework (`NWListener`), JSON-RPC 2.0 over Streamable HTTP |
+| Updates | Sparkle, with a signed feed and signed downloads |
 | System | Keychain, UserNotifications, ServiceManagement (login item) |
 
 ```
@@ -115,7 +119,7 @@ mac/
   BingeLibrary/
     Models/      Title, Platform, Genre
     Services/    AppModel, TMDB and Gemini clients, OCR, Recommender, LinkResolver,
-                 AlertCenter, UpdatesStore, ImagePipeline, Keychain, MCP/
+                 AlertCenter, UpdatesStore, ImagePipeline, Keychain, SoftwareUpdater, MCP/
     Views/       Library, Add, Detail, For You, Updates, Year in Review, Onboarding, Settings
     Debug/       stall-test and scroll-benchmark harnesses
   BridgeTool/    stdio ⇄ HTTP bridge for MCP clients

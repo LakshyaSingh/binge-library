@@ -1,9 +1,17 @@
 #!/bin/zsh
 # Builds a universal (Apple silicon + Intel) Release copy of Binge Library, signs it ad hoc
-# (no Apple developer certificate), and packages it as dist/Binge-Library.dmg.
+# (no Apple developer certificate), and packages it as dist/Binge-Library.dmg. Also writes
+# dist/appcast.xml, the signed feed that tells installed copies about this version.
 #
-# Keep that exact file name when uploading to a GitHub release: the website downloads
-# releases/latest/download/Binge-Library.dmg, which always serves the newest release's copy.
+# Every GitHub release needs both files, under those exact names: the website downloads
+# releases/latest/download/Binge-Library.dmg and the app reads releases/latest/download/appcast.xml.
+#
+# Before running it: raise both version numbers in project.yml (the app compares CFBundleVersion)
+# and write what's new in release-notes/<version>.md.
+#
+# Updates are signed with a private key in the login Keychain (account "binge-library"). Without it,
+# installed copies can never be updated again, so keep a backup. To use a key file instead of the
+# Keychain, set SPARKLE_KEY_FILE to its path.
 #
 # The app isn't notarized, so on first open people use System Settings ▸ Privacy & Security ▸
 # Open Anyway. Ad-hoc signing keeps your developer certificate (and the email in its name) out
@@ -19,6 +27,13 @@ fi
 xcodegen generate >/dev/null
 VERSION=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" BingeLibrary/Info.plist)
 DD=build.noindex/dmg
+NOTES="release-notes/$VERSION.md"
+if [ -z "$(/usr/libexec/PlistBuddy -c "Print SUPublicEDKey" BingeLibrary/Info.plist)" ]; then
+  echo "SUPublicEDKey in project.yml is empty, so this copy could never update itself. Create the key" >&2
+  echo "with Sparkle's generate_keys --account binge-library, and paste the public key there." >&2
+  exit 1
+fi
+[ -f "$NOTES" ] || { echo "Write what's new in mac/$NOTES first." >&2; exit 1; }
 rm -rf "$DD/Build/Products/Release/Binge Library.app"
 
 xcodebuild -project BingeLibrary.xcodeproj -scheme BingeLibrary -configuration Release \
@@ -27,7 +42,9 @@ xcodebuild -project BingeLibrary.xcodeproj -scheme BingeLibrary -configuration R
   build -quiet
 
 APP="$DD/Build/Products/Release/Binge Library.app"
-codesign --force --deep --sign - "$APP"
+# Sign again without Xcode's debugging entitlement. Sparkle inside keeps its own signatures.
+codesign --force --sign - "$APP/Contents/MacOS/binge-mcp"
+codesign --force --sign - "$APP"
 codesign --verify --deep --strict "$APP"
 
 # Everything the window shows: the app, a link to Applications, the background art and the
@@ -92,5 +109,18 @@ rm -f "$OUT"
 hdiutil convert "$RW" -format UDZO -imagekey zlib-level=9 -ov -o "$OUT" >/dev/null
 rm -rf "$STAGE" "$WORK"
 
-echo "Created ${OUT:A} (version $VERSION)"
+# The update feed: this version only, signed, with the release notes inside.
+FEED=$(mktemp -d)
+cp "$OUT" "$FEED/"
+cp "$NOTES" "$FEED/Binge-Library.md"
+if [ -n "${SPARKLE_KEY_FILE:-}" ]; then KEY=(--ed-key-file "$SPARKLE_KEY_FILE"); else KEY=(--account binge-library); fi
+"$DD/SourcePackages/artifacts/sparkle/Sparkle/bin/generate_appcast" "${KEY[@]}" --embed-release-notes --maximum-deltas 0 \
+  --download-url-prefix "https://github.com/LakshyaSingh/binge-library/releases/download/v$VERSION/" "$FEED"
+grep -q 'sparkle:edSignature=' "$FEED/appcast.xml" && grep -q 'sparkle-signatures:' "$FEED/appcast.xml" \
+  || { echo "The update feed isn't signed. Don't publish it." >&2; exit 1; }
+mv "$FEED/appcast.xml" ../dist/appcast.xml
+rm -rf "$FEED"
+
+echo "Created ${OUT:A} and appcast.xml (version $VERSION)"
+echo "Publish: gh release create v$VERSION dist/Binge-Library.dmg dist/appcast.xml --title 'Binge Library $VERSION' --notes-file mac/$NOTES"
 shasum -a 256 "$OUT"

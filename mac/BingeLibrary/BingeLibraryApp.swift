@@ -16,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Launching the app always shows the library, even if the window was closed when it last quit.
     func applicationDidFinishLaunching(_ notification: Notification) {
         refreshDockIcon()
+        SoftwareUpdater.shared.start()
         // Light/dark mode (and icon style) changes: redraw the Dock icon to match.
         themeObserver = DistributedNotificationCenter.default().addObserver(
             forName: Notification.Name("AppleInterfaceThemeChangedNotification"), object: nil, queue: .main
@@ -30,6 +31,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if self.launchedAtLogin { NSApp.hide(nil) }
         }
     }
+
+    func applicationWillTerminate(_ notification: Notification) { SoftwareUpdater.shared.appWillQuit() }
 
     func applicationDidBecomeActive(_ notification: Notification) { refreshDockIcon() }
 
@@ -123,6 +126,10 @@ struct BingeLibraryApp: App {
         .defaultSize(width: 1180, height: 760)
         .commands {
             WindowCommands()
+            CommandGroup(after: .appInfo) {
+                Button("Check for Updates…") { SoftwareUpdater.shared.checkNow() }
+                    .disabled(!SoftwareUpdater.shared.canCheck)
+            }
             CommandGroup(after: .pasteboard) {
                 Divider()
                 Button(model.selecting ? "Done Selecting" : "Select Titles") { model.toggleSelecting() }
