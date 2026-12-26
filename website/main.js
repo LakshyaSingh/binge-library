@@ -1,293 +1,326 @@
-/* Binge Library site motion. GSAP + ScrollTrigger, scrubbed to scroll.
-   With Reduced Motion on, nothing is pinned or scrubbed: CSS shows a plain page. */
+/* The page's director. One number, `u`, says how many screens of the take have been scrolled; every
+   scene, caption, screenshot move and poster formation is a function of it, so scrolling back plays it
+   in reverse. stage.js draws the posters. */
 (() => {
+  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const root = document.documentElement;
-  const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const hasGSAP = typeof window.gsap !== "undefined" && typeof window.ScrollTrigger !== "undefined";
-  if (!hasGSAP) root.classList.remove("js");          // never leave content hidden if GSAP failed to load
-  const $ = (s, el = document) => el.querySelector(s);
-  const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-  const small = () => innerWidth < 760;
 
-  // ---------- Nav turns solid once you leave the top ----------
-  const nav = $("#nav");
-  const onScroll = () => nav.classList.toggle("solid", scrollY > 40);
-  addEventListener("scroll", onScroll, { passive: true });
-  onScroll();
-
-  // ---------- Hero rotator ----------
-  const rots = $$(".rot");
-  let ri = 0;
-  setInterval(() => {
-    if (document.hidden || scrollY > innerHeight) return;
-    const cur = rots[ri];
-    ri = (ri + 1) % rots.length;
-    cur.classList.remove("is-on");
-    cur.classList.add("is-off");
-    rots[ri].classList.remove("is-off");
-    rots[ri].classList.add("is-on");
-    setTimeout(() => cur.classList.remove("is-off"), 750);
-  }, 2600);
-
-  // ---------- Floating posters ----------
-  // [x%, y%, width px, blur px]. Kept out of the band where the headline and buttons sit.
-  const LAYOUT = [
-    [5, 13, 76, 0], [15, 33, 56, 2], [8, 60, 88, 0], [4, 86, 60, 1.5], [21, 9, 50, 2.5], [19, 79, 70, 0],
-    [16, 52, 44, 3], [31, 93, 54, 1], [91, 15, 80, 0], [79, 7, 52, 2], [94, 45, 62, 1], [84, 31, 46, 3],
-    [89, 70, 86, 0], [96, 90, 54, 2], [79, 89, 66, 0], [82, 55, 44, 2.5], [37, 6, 44, 3], [62, 7, 50, 2],
-    [46, 95, 56, 1.5], [67, 94, 46, 2.5], [11, 96, 42, 3], [71, 13, 40, 3.5], [29, 15, 42, 3.5], [58, 89, 42, 3],
-  ];
-  const postersEl = $("#posters");
-  const posters = LAYOUT.map(([x, y, w, b], i) => {
-    const p = document.createElement("div");
-    p.className = "poster";
-    p.style.left = x + "%";
-    p.style.top = y + "%";
-    p.style.width = w + "px";
-    p.dataset.depth = String(1 - b / 4);
-    p.innerHTML = `<div class="par"><div class="flo" style="--d:${7 + (i * 1.7) % 6}s;--dl:-${(i * 0.9) % 5}s;--r1:${-4 + (i % 5)}deg;--r2:${3 - (i % 4)}deg"><img src="assets/posters/p${i + 1}.webp" alt="" style="filter:blur(${b}px);opacity:${b > 2 ? 0.55 : b > 0 ? 0.8 : 1}" decoding="async"></div></div>`;
-    postersEl.appendChild(p);
-    return p;
-  });
-  if (small()) posters.forEach((p, i) => { if (i % 2) p.style.display = "none"; else p.style.width = parseFloat(p.style.width) * 0.72 + "px"; });
-
-  // Gentle parallax with the pointer (skipped on touch and Reduced Motion).
-  if (!RM && matchMedia("(pointer: fine)").matches) {
-    addEventListener("pointermove", (e) => {
-      if (scrollY > innerHeight * 0.2) return;
-      const dx = e.clientX / innerWidth - 0.5, dy = e.clientY / innerHeight - 0.5;
-      posters.forEach((p) => {
-        const d = parseFloat(p.dataset.depth) * 26;
-        p.firstElementChild.style.transform = `translate3d(${(-dx * d).toFixed(1)}px, ${(-dy * d).toFixed(1)}px, 0)`;
-      });
-    }, { passive: true });
-  }
-
-  // ---------- Word-by-word pitch ----------
-  const reveal = $("#reveal");
-  const words = reveal.textContent.trim().split(/\s+/);
-  reveal.innerHTML = words.map((w) => `<span class="w${/^(Native|Private|Free)\.$/.test(w) ? " hi" : ""}">${w}</span>`).join(" ");
-  const wordEls = $$(".w", reveal);
-
-  // ---------- Film play button ----------
-  const video = $("#filmVideo"), frame = video.closest(".film-frame");
+  // ---------- Film ----------
+  const video = $("#filmVideo"), frame = $("#filmFrame");
   $("#playBtn").addEventListener("click", () => { video.controls = true; video.play(); });
   video.addEventListener("play", () => frame.classList.add("playing"));
-  video.addEventListener("pause", () => frame.classList.remove("playing"));
-  video.addEventListener("ended", () => frame.classList.remove("playing"));
+  for (const e of ["pause", "ended"]) video.addEventListener(e, () => frame.classList.remove("playing"));
 
-  // ---------- FAQ: animate open and closed ----------
+  // ---------- FAQ: open and close smoothly ----------
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
   $$(".faq details").forEach((d) => {
-    const a = $(".a", d), s = $("summary", d);
-    s.addEventListener("click", (e) => {
-      if (RM) return;
+    const a = $(".a", d);
+    $("summary", d).addEventListener("click", (e) => {
+      if (still.matches) return;
       e.preventDefault();
-      if (d.open) {
-        const anim = a.animate([{ height: a.offsetHeight + "px", opacity: 1 }, { height: "0px", opacity: 0 }], { duration: 280, easing: "cubic-bezier(.2,.8,.2,1)" });
-        anim.onfinish = () => { d.open = false; };
-      } else {
-        d.open = true;
-        a.animate([{ height: "0px", opacity: 0 }, { height: a.scrollHeight + "px", opacity: 1 }], { duration: 340, easing: "cubic-bezier(.2,.8,.2,1)" });
-      }
+      const ease = { duration: 320, easing: "cubic-bezier(.16,1,.3,1)" };
+      if (d.open) a.animate([{ height: a.offsetHeight + "px", opacity: 1 }, { height: "0px", opacity: 0 }], ease).onfinish = () => { d.open = false; };
+      else { d.open = true; a.animate([{ height: "0px", opacity: 0 }, { height: a.scrollHeight + "px", opacity: 1 }], ease); }
     });
   });
+  const openHash = () => { const d = location.hash && document.getElementById(location.hash.slice(1)); if (d && d.tagName === "DETAILS") { d.open = true; d.scrollIntoView({ block: "center" }); } };
+  addEventListener("hashchange", openHash); openHash();
+  $$('a[href="#open-anyway"]').forEach((a) => a.addEventListener("click", () => setTimeout(openHash)));
 
-  if (!hasGSAP || RM) {
-    wordEls.forEach((w) => w.classList.add("on"));
-    $$("[data-count]").forEach((el) => { el.textContent = Number(el.dataset.count).toLocaleString(); });
-    return;
-  }
+  if (!root.classList.contains("live")) return;
+  let stage;
+  try { stage = new PosterStage($("#stage")); } catch (e) { root.classList.remove("live"); return; }
+  $("#stage").addEventListener("webglcontextlost", () => location.reload());
+  still.addEventListener("change", () => location.reload());
 
-  const { gsap, ScrollTrigger } = window;
-  gsap.registerPlugin(ScrollTrigger);
-
-  // ---------- Hero: posters gather into the app window ----------
-  const stage = $("#heroStage"), mac = $("#mac"), macShot = $(".mac-shot", mac);
-  // Poster slots in the real library screenshot (fractions of the window), so the hand-off is seamless.
-  const COLS = [0.155, 0.276, 0.396, 0.517, 0.637, 0.757, 0.878], ROWS = [0.088, 0.472], CW = 0.106, CH = 0.282;
-  const slots = ROWS.flatMap((r) => COLS.map((c) => [c + CW / 2, r + CH / 2]));
-  const visible = posters.filter((p) => p.style.display !== "none");
-  const gather = visible.slice(0, slots.length);
-  const leave = visible.slice(slots.length);
-
-  gsap.set(posters, { xPercent: -50, yPercent: -50 });
-
-  // The window's untransformed layout box (its wrapper fills the stage, so offsets are stage coordinates).
-  const macBox = () => ({ w: mac.offsetWidth, h: mac.offsetHeight, left: mac.offsetLeft, top: mac.offsetTop });
-  const startCenter = (p) => ({ x: p.offsetLeft, y: p.offsetTop });   // left/top are the centre (xPercent -50)
-
-  const hero = gsap.timeline({
-    defaults: { ease: "power2.inOut" },
-    scrollTrigger: { trigger: stage, start: "top top", end: "+=320%", pin: true, scrub: 1.2, invalidateOnRefresh: true,
-      onUpdate: (st) => postersEl.classList.toggle("gathering", st.progress > 0.04) },
-  });
-  hero.to("#heroCopy", { y: -90, autoAlpha: 0, filter: "blur(12px)", duration: 0.24, ease: "power1.in" }, 0)
-      .to("#scrollCue", { autoAlpha: 0, duration: 0.08 }, 0)
-      .fromTo(mac, { autoAlpha: 0, scale: 0.82, y: 70 }, { autoAlpha: 1, scale: 1, y: 0, duration: 0.36 }, 0.12)
-      .to("#cap1", { autoAlpha: 1, duration: 0.08 }, 0.22)
-      .to("#cap1", { autoAlpha: 0, duration: 0.08 }, 0.6);
-  gather.forEach((p, i) => {
-    const img = $("img", p);
-    hero.to(p, {
-      x: () => { const b = macBox(); return b.left + slots[i][0] * b.w - startCenter(p).x; },
-      y: () => { const b = macBox(); return b.top + slots[i][1] * b.h - startCenter(p).y; },
-      scale: () => (CW * macBox().w) / p.offsetWidth,
-      rotation: 0, duration: 0.46,
-    }, 0.14 + i * 0.012)
-      .to(img, { filter: "blur(0px)", opacity: 1, borderRadius: 4, duration: 0.3 }, 0.18 + i * 0.012);
-  });
-  hero.to(leave, { autoAlpha: 0, scale: 0.5, duration: 0.25, stagger: 0.01 }, 0.12)
-      .to(macShot, { opacity: 1, duration: 0.14, ease: "none" }, 0.7)
-      .to(gather, { autoAlpha: 0, duration: 0.08, ease: "none" }, 0.83)
-      .to("#cap2", { autoAlpha: 1, duration: 0.08 }, 0.74)
-      .to({}, { duration: 0.12 });
-
-  // ---------- Pitch lights up word by word ----------
-  ScrollTrigger.create({
-    trigger: ".pitch", start: "center center", end: "+=140%", pin: true, scrub: 1,
-    onUpdate: (st) => {
-      const n = Math.round(st.progress * wordEls.length);
-      wordEls.forEach((w, i) => w.classList.toggle("on", i < n));
-    },
-  });
-
-  // ---------- Feature stage ----------
-  // The same seven scenes and timeline everywhere. Phones get their own portrait layout
-  // (CSS, under 760px) on a 360×560 stage instead of the 860×500 desktop one shrunk to 40%.
-  const mm = gsap.matchMedia();
-  mm.add({ phone: "(max-width: 759px)", wide: "(min-width: 760px)" }, (ctx) => {
-  const PHONE = ctx.conditions.phone;
-  const BW = PHONE ? 360 : 860, BH = PHONE ? 560 : 500;
-  const stageEl = $("#stage"), wrap = $("#stageWrap");
-  // A sizing box, so the scaled stage takes up its scaled size in the layout.
-  let box = stageEl.parentElement;
-  if (!box.classList.contains("stage-box")) {
-    box = document.createElement("div");
-    box.className = "stage-box";
-    box.style.position = "relative";
-    stageEl.parentNode.insertBefore(box, stageEl);
-    box.appendChild(stageEl);
-  }
-  stageEl.style.position = "absolute";
-  stageEl.style.left = "0"; stageEl.style.top = "0";
-  stageEl.style.transformOrigin = "0 0";
-  // Phones fire resize when the address bar slides in and out; only refit when the width changes.
-  let lastW = 0;
-  const fit = () => {
-    if (PHONE && innerWidth === lastW) return;
-    lastW = innerWidth;
-    const s = PHONE
-      ? Math.min(1, (innerWidth - 20) / BW, (innerHeight - 190) / BH)
-      : Math.min(1, (innerWidth - 32) / BW, (innerHeight - 250) / BH);
-    stageEl.style.transform = `scale(${s})`;
-    box.style.width = BW * s + "px";
-    box.style.height = BH * s + "px";
+  // ---------- Small maths ----------
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t;
+  const ramp = (v, a, b) => clamp((v - a) / (b - a)), smooth = (v, a, b) => { const t = ramp(v, a, b); return t * t * (3 - 2 * t); };
+  const outExpo = (t) => t >= 1 ? 1 : 1 - Math.pow(2, -10 * t);
+  // Keyframes: [[u, x, y, …], …], eased between neighbours.
+  const keys = (k, u) => {
+    if (u <= k[0][0]) return k[0].slice(1);
+    for (let i = 1; i < k.length; i++) if (u < k[i][0]) { const t = smooth(u, k[i - 1][0], k[i][0]); return k[i].slice(1).map((v, j) => mix(k[i - 1][j + 1], v, t)); }
+    return k[k.length - 1].slice(1);
   };
-  fit();
-  addEventListener("resize", fit);
 
-  const scenes = $$(".scene", stageEl), caps = $$(".caption"), dots = $$(".steps li");
-  const N = scenes.length;
-  const ft = gsap.timeline({
-    defaults: { ease: "power2.out" },
-    scrollTrigger: {
-      trigger: wrap, start: "top top", end: `+=${N * 170}%`, pin: true, scrub: 1.2,
-      onUpdate: (st) => { const k = Math.min(N - 1, Math.floor(st.progress * N)); dots.forEach((d, i) => d.classList.toggle("on", i === k)); },
-    },
-  });
-  const show = (i) => {
-    const b = i;
-    ft.fromTo(scenes[i], { autoAlpha: 0, y: 40, scale: 0.97 }, { autoAlpha: 1, y: 0, scale: 1, duration: 0.16 }, b + 0.02)
-      .fromTo(caps[i], { autoAlpha: 0, y: 16 }, { autoAlpha: 1, y: 0, duration: 0.14 }, b + 0.05);
-    if (i < N - 1) {
-      ft.to(scenes[i], { autoAlpha: 0, y: -40, scale: 0.98, duration: 0.13, ease: "power1.in" }, b + 0.87)
-        .to(caps[i], { autoAlpha: 0, y: -12, duration: 0.1, ease: "power1.in" }, b + 0.87);
+  // ---------- Elements ----------
+  const take = $(".take"), set = $(".set"), win = $("#win"), scr = $$(".scr"), cursor = $("#cursor"), shot = $("#shot"), beam = $("#beam");
+  const found = $$("#found li"), count = $("#count"), end = $("#end"), endSet = $(".end-set"), endIcon = $("#endIcon"), endCopy = $(".end-copy"), cards = $$(".card");
+  const timed = $$("[data-at]").map((el) => ({ el, at: el.dataset.at.split(" ").map(Number), fx: el.dataset.fx || "rise", last: "" }));
+  const PACE = parseFloat(getComputedStyle(root).getPropertyValue("--pace"));
+
+  // The app's window is 1512 x 858 points; its poster grid sits here.
+  const IW = 1512, IH = 858, COLS = [234, 416, 599, 781, 963, 1145, 1328], ROWS = [76, 405, 735], CW = 160, CH = 240;
+  let W, H, phone, unit, L;
+
+  // ---------- Layout ----------
+  function layout() {
+    W = root.clientWidth; H = set.offsetHeight; phone = W <= 820; const low = H < 520;   // low: a phone on its side
+    stage.resize(W, H); unit = stage.unit;
+    // The app window: whole on a computer, a close-up on a phone.
+    const top = low ? 68 : 84, b = {};
+    if (phone) { b.w = W - 32; b.h = Math.round(H * .5); b.base = b.w / 730; }
+    else { b.h = Math.min(H - top - (low ? 110 : 176), (W * .86) * IH / IW); b.w = b.h * IW / IH; b.base = b.w / IW; }
+    b.x = (W - b.w) / 2; b.y = top;
+    // Laid out at the largest size it is ever shown, and scaled down from there, so it is never soft.
+    b.big = phone ? 1 : Math.max(1, W * .7 / b.w);
+    win.style.width = b.w * b.big + "px"; win.style.height = b.h * b.big + "px"; win.style.borderRadius = 14 * b.big + "px";
+    scr.forEach((i) => { i.style.width = IW * b.base * b.big + "px"; });
+    $(".under").style.top = b.y + b.h + (phone ? 24 : 28) + "px";
+    $$(".beat").forEach((x) => { x.style.top = phone ? b.y + b.h + 24 + "px" : "50%"; });
+    // The screenshot being read.
+    const cols = phone ? 3 : 6, rows = 12 / cols, head = low ? 112 : phone ? 150 : 176, bar = 46, label = low ? 10 : 34, pad = phone ? 14 : 26, room = Math.min(phone ? W - 32 : W * .84, 1120) - 2 * pad;
+    const cw = Math.min((room - (cols - 1) * 20) / cols, ((H - head - (low ? 14 : phone ? 100 : 40) - bar - 8) / rows - label) / 1.5);
+    const gap = Math.min((room - cols * cw) / (cols - 1), Math.max(20, 134 - cw));   // far enough apart for the names to fit
+    const s = { w: cols * cw + (cols - 1) * gap + 2 * pad, h: bar + rows * (cw * 1.5 + label) + 8, y: head, cw };
+    s.x = (W - s.w) / 2;
+    s.cells = Array.from({ length: 12 }, (_, i) => ({ x: s.x + pad + (i % cols) * (cw + gap) + cw / 2, y: s.y + bar + Math.floor(i / cols) * (cw * 1.5 + label) + cw * .75 }));
+    Object.assign(shot.style, { left: s.x + "px", top: s.y + "px", width: s.w + "px", height: s.h + "px" });
+    $(".read h2").style.top = (low ? 62 : phone ? 92 : 88) + "px"; $("#found").hidden = low;
+    found.forEach((li, i) => { li.style.width = cw + gap + "px"; li.dataset.x = s.cells[i].x - (cw + gap) / 2; li.dataset.y = s.cells[i].y + cw * .75 + 7; });
+    // The icon at the end.
+    const ic = { s: Math.min(H * .42, 380, W * .64) }; ic.y = H * .33;
+    Object.assign(endIcon.style, { width: ic.s + "px" }); endIcon.style.transform = `translate(-50%, ${ic.y - ic.s / 2}px)`;
+    endCopy.style.top = ic.y + ic.s / 2 + (phone ? 28 : 36) + "px";
+    L = { b, s, ic };
+    formations();
+  }
+
+  // Screen point to world, on the plane the camera shows at true size.
+  const wx = (x) => (x - W / 2) * unit, wy = (y) => (H / 2 - y) * unit;
+
+  // Camera inside the app window, for a picture point and a zoom, kept within the picture.
+  function view([cx, cy, z]) {
+    const k = L.b.base * z, n = L.b.big, hw = L.b.w / 2 / k, hh = L.b.h / 2 / k;
+    cx = clamp(cx, hw, Math.max(hw, IW - hw)); cy = clamp(cy, hh, Math.max(hh, IH - hh));
+    return { x: L.b.w / 2 - cx * k, y: L.b.h / 2 - cy * k, z, k, n };
+  }
+
+  // Cells of a poster mosaic in the shape of some text, centred on 0,0, in pixels.
+  function lettering(text, maxW, maxH, want) {
+    const c = document.createElement("canvas"), x = c.getContext("2d", { willReadFrequently: true });
+    const font = (n) => `800 ${n}px ${getComputedStyle(root).getPropertyValue("--font")}`;
+    x.font = font(200);
+    let m = x.measureText(text), ink = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent, size = 200 * Math.min(maxW / m.width, maxH / ink);
+    c.width = Math.ceil(maxW); c.height = Math.ceil(maxH);
+    x.font = font(size); m = x.measureText(text); x.textAlign = "center"; x.fillStyle = "#fff";
+    x.fillText(text, c.width / 2, (c.height + m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
+    const d = x.getImageData(0, 0, c.width, c.height).data, on = (px, py) => d[(Math.round(py) * c.width + Math.round(px)) * 4 + 3] > 120;
+    for (let cw = 4; ; cw += .5) {
+      const out = [], ch = cw * 1.5;
+      for (let py = ch / 2; py < c.height - 1; py += ch) for (let px = cw / 2; px < c.width - 1; px += cw) if (on(px, py)) out.push([px - c.width / 2, c.height / 2 - py]);
+      if (out.length <= want) return { cells: out, cw, h: (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) };
     }
+  }
+
+  // ---------- Where every poster stands ----------
+  const MOOD = {
+    warm: [[.05, .055, .10], [.17, .045, .035]], cold: [[.03, .045, .07], [.03, .035, .05]], coral: [[.05, .045, .09], [.20, .05, .04]],
+    blue: [[.035, .09, .13], [.02, .05, .09]], earth: [[.14, .07, .04], [.08, .04, .03]], olive: [[.12, .10, .04], [.07, .055, .03]],
   };
-  // A tween whose progress drives a class or text, so it reverses cleanly when scrolling back up.
-  const state = (at, dur, fn) => { const o = { v: 0 }; ft.to(o, { v: 1, duration: dur, ease: "none", onUpdate: () => fn(o.v) }, at); };
+  // The ones without a part: a far, soft crowd behind the scene.
+  const crowd = (r, dim = .3, keep = 1) => { if (r() > keep) return { x: (r() - .5) * 22, y: (r() - .5) * 14, z: -9, s: 0 }; const a = r() * 6.283, y = (r() - .5) * 15; return { x: Math.sin(a) * 15, y, z: Math.cos(a) * 15, yaw: a + Math.PI, s: 1.5, spin: .012, follow: 1, dim, blur: 2.2 }; };
 
-  // s1: a screenshot drops in, gets read, titles pop out
-  show(0);
-  const shot = $("#s1shot"), drop = $("#s1drop");
-  ft.to(shot, {
-    x: () => drop.offsetLeft + drop.offsetWidth / 2 - (shot.offsetLeft + shot.offsetWidth / 2),
-    y: () => drop.offsetTop + drop.offsetHeight / 2 - (shot.offsetTop + shot.offsetHeight / 2),
-    scale: 0.8, rotation: -2, duration: 0.24, ease: "power2.inOut",
-  }, 0.2)
-    // The drop zone's prompt clears as the screenshot arrives, so it never sits on top of it.
-    .to(["#s1drop svg", "#s1drop span"], { autoAlpha: 0, duration: 0.06, ease: "none" }, 0.3)
-    .to(drop, { borderColor: "rgba(59,140,255,0.8)", backgroundColor: "rgba(59,140,255,0.08)", duration: 0.08 }, 0.36)
-    .fromTo("#s1scan", { autoAlpha: 0, y: -70 }, { autoAlpha: 1, y: () => shot.offsetHeight, duration: 0.2, ease: "none" }, 0.44)
-    .to("#s1scan", { autoAlpha: 0, duration: 0.04 }, 0.64)
-    .to(shot, { autoAlpha: 0.25, duration: 0.1 }, 0.64)
-    .fromTo("#s1found .pill", { autoAlpha: 0, y: 26, scale: 0.7 }, { autoAlpha: 1, y: 0, scale: 1, duration: 0.12, stagger: 0.035, ease: "back.out(1.8)" }, 0.62);
-
-  // s2: posters get their services
-  show(1);
-  ft.fromTo(".sp", { autoAlpha: 0, y: 40 }, { autoAlpha: 1, y: 0, duration: 0.14, stagger: 0.03 }, 1.08)
-    .fromTo(".sp .badge", { autoAlpha: 0, scale: 0.6 }, { autoAlpha: 1, scale: 1, duration: 0.12, stagger: 0.04, ease: "back.out(2.2)" }, 1.32)
-    .fromTo("#s2services .svc", { autoAlpha: 0, y: 14 }, { autoAlpha: 1, y: 0, duration: 0.08, stagger: 0.02 }, 1.55);
-
-  // s3: the cursor clicks "Open in Apple TV"
-  show(2);
-  ft.fromTo("#s3cursor", { autoAlpha: 0, left: "72%", top: "92%" }, { autoAlpha: 1, left: "21.6%", top: "63%", duration: 0.26, ease: "power2.inOut" }, 2.18)
-    .to("#s3cursor", { scale: 0.82, duration: 0.03, yoyo: true, repeat: 1 }, 2.46)
-    .fromTo("#s3ring", { autoAlpha: 0, scale: 1.3 }, { autoAlpha: 1, scale: 1, duration: 0.1, ease: "back.out(2)" }, 2.48)
-    .fromTo("#s3toast", { autoAlpha: 0, y: 20 }, { autoAlpha: 1, y: 0, duration: 0.1 }, 2.58);
-
-  // s4: Season 1 ticks, and the show lands in both lists
-  show(3);
-  const chips = $$("#s4chips .chip"), lists = $$("#s4lists .list-pill");
-  ft.fromTo("#s4note", { autoAlpha: 0 }, { autoAlpha: 0, duration: 0.01 }, 3.0);
-  state(3.3, 0.04, (v) => chips[0].classList.toggle("on", v > 0.5));
-  ft.to("#s4note", { autoAlpha: 1, duration: 0.08 }, 3.4);
-  state(3.52, 0.04, (v) => lists[0].classList.toggle("on", v > 0.5));
-  state(3.6, 0.04, (v) => lists[1].classList.toggle("on", v > 0.5));
-
-  // s5: a notification arrives, then settles on the Updates page
-  show(4);
-  ft.fromTo("#s5notif", { autoAlpha: 0, x: 140 }, { autoAlpha: 1, x: 0, duration: 0.14, ease: "back.out(1.4)" }, 4.15)
-    .fromTo("#s5updates", { autoAlpha: 0, y: 40 }, { autoAlpha: 1, y: 0, duration: 0.14 }, 4.42)
-    .fromTo("#s5updates .up-row", { autoAlpha: 0, x: -20 }, { autoAlpha: 1, x: 0, duration: 0.08, stagger: 0.05 }, 4.5)
-    .to("#s5notif", { autoAlpha: 0, y: 30, scale: 0.92, duration: 0.12, ease: "power1.in" }, 4.66);
-
-  // s6: picks fan in, a thumbs-down swaps one out
-  show(5);
-  const recX = PHONE ? [10, 126, 242] : [110, 335, 560];
-  gsap.set(["#s6a", "#s6b", "#s6c", "#s6d"], { left: (i) => recX[Math.min(i, 2) === i ? i : 1] });
-  ft.fromTo(["#s6a", "#s6b", "#s6c"], { autoAlpha: 0, y: 60, rotation: (i) => (i - 1) * 9 }, { autoAlpha: 1, y: 0, rotation: (i) => (i - 1) * 3, duration: 0.14, stagger: 0.05, ease: "back.out(1.3)" }, 5.12)
-    .fromTo("#s6d", { autoAlpha: 0, y: 70, rotation: 0 }, { autoAlpha: 0, duration: 0.01 }, 5.1)
-    .fromTo("#s6thumb", { autoAlpha: 0, scale: 0.5 }, { autoAlpha: 1, scale: 1, duration: 0.07, ease: "back.out(2)" }, 5.42)
-    .to("#s6b", { y: -70, rotation: 14, autoAlpha: 0, duration: 0.12, ease: "power2.in" }, 5.54)
-    .to("#s6d", { autoAlpha: 1, y: 0, duration: 0.14, ease: "back.out(1.3)" }, 5.66);
-
-  // s7: an agent adds a title, and it lands in the library
-  show(6);
-  ft.fromTo("#s7a", { autoAlpha: 0, y: 20, scale: 0.9 }, { autoAlpha: 1, y: 0, scale: 1, duration: 0.1 }, 6.12)
-    .fromTo("#s7t", { autoAlpha: 0, x: -10 }, { autoAlpha: 1, x: 0, duration: 0.08 }, 6.26)
-    .fromTo("#s7b", { autoAlpha: 0, y: 20, scale: 0.9 }, { autoAlpha: 1, y: 0, scale: 1, duration: 0.1 }, 6.38)
-    .fromTo("#s7mini", { autoAlpha: 0, y: 30 }, { autoAlpha: 1, y: 0, duration: 0.1 }, 6.14)
-    .fromTo("#s7new", { autoAlpha: 0, x: PHONE ? -40 : -260, y: PHONE ? -170 : 60, scale: 0.6, rotation: -10 }, { autoAlpha: 1, x: 0, y: 0, scale: 1, rotation: 0, duration: 0.2, ease: "power3.out" }, 6.52)
-    .to({}, { duration: 0.3 }, 6.72);
-    return () => removeEventListener("resize", fit);
-  });
-
-  // ---------- Things that rise into view ----------
-  ScrollTrigger.batch("[data-rise]", {
-    start: "top 88%",
-    onEnter: (els) => gsap.to(els, { autoAlpha: 1, y: 0, duration: 0.9, stagger: 0.08, ease: "power3.out", overwrite: true }),
-  });
-
-  // ---------- Year in Review counters ----------
-  $$("[data-count]").forEach((el) => {
-    const to = Number(el.dataset.count), o = { v: 0 };
-    ScrollTrigger.create({
-      trigger: el, start: "top 85%", once: true,
-      onEnter: () => gsap.to(o, { v: to, duration: 1.8, ease: "power3.out", onUpdate: () => { el.textContent = Math.round(o.v).toLocaleString(); } }),
+  function formations() {
+    const N = stage.N, R = 7, per = 56, rows = 7, wall = per * rows, b = L.b;
+    // Hero: standing inside a wall of posters.
+    stage.form("wall", { pivot: 7, hush: phone ? .86 : .9, mood: MOOD.warm }, (i, r) => {
+      if (i >= wall) { const a = r() * 6.283; return { x: Math.sin(a) * 13, y: (r() - .5) * 16, z: -Math.cos(a) * 13, yaw: -a, s: 1.4, spin: .012, follow: 1, dim: .2, blur: 2 }; }
+      // Walk the cast in a scattered order so neighbours differ.
+      const j = (i * 149) % wall, col = j % per, row = Math.floor(j / per), a = col / per * 6.283, y = (row - (rows - 1) / 2 + (col % 2 ? .25 : -.25)) * 1.17;
+      const rad = R - y * y * .075 + (r() - .5) * .35;
+      return { x: Math.sin(a) * rad, y, z: -Math.cos(a) * rad, yaw: -a, pitch: y * .045, roll: 0, s: .72, spin: .018, follow: 1, dim: .92, blur: 0, delay: r() * .8 };
     });
-  });
+    // The pile: everything you meant to watch.
+    stage.form("pile", { cam: [0, 1.4, 10], pitch: .2, pointer: .5, sway: .5, mood: MOOD.cold }, (i, r) => {
+      const a = r() * 6.283, d = Math.sqrt(-2 * Math.log(1 - r() * .985)) * (phone ? 1.5 : 2.3), x = Math.cos(a) * d * (phone ? .8 : 1.5), z = Math.sin(a) * d * .8 - .4;
+      const hill = 2.1 * Math.exp(-(x * x / (phone ? 3 : 9) + z * z / 4)) * r();
+      return { x, y: -2.75 + hill + i * .0004, z, pitch: -1.35 + (r() - .5) * .75, yaw: (r() - .5) * .7, roll: r() * 6.283, s: .82, dim: .5 + .35 * r(), delay: r() };
+    });
+    // The screenshot: twelve of them, in rows.
+    stage.form("shot", { sway: 0, pointer: 0, mood: MOOD.coral }, (i, r) => {
+      const c = L.s.cells[i - 21];
+      return c ? { x: wx(c.x), y: wy(c.y), z: 0, s: L.s.cw * unit, delay: .3 + r() * .5 } : crowd(r, .11, .3);
+    });
+    // A whirl on the way into order.
+    stage.form("whirl", { tilt: .5, sway: .4, pointer: 0, mood: MOOD.coral }, (i, r) => {
+      const a = r() * 6.283, d = 1.2 + Math.pow(r(), .7) * 5.4;
+      return { x: Math.cos(a) * d, z: Math.sin(a) * d, y: (r() - .5) * (6.4 - d), yaw: -a + 1.57, roll: .15, s: .5, spin: .5, follow: 1, dim: .9 };
+    });
+    // The library: posters land exactly on the app's own grid.
+    const v = view(CAMS[0][0].slice(1));
+    stage.form("library", { sway: 0, pointer: 0, mood: MOOD.warm }, (i, r) => {
+      if (i >= 21) return crowd(r, .13, .3);
+      const px = COLS[i % 7] + CW / 2, py = ROWS[Math.floor(i / 7)] + CH / 2;
+      return { x: wx(b.x + v.x + px * v.k), y: wy(b.y + v.y + py * v.k), z: 0, s: CW * v.k * unit, delay: (i % 7) / 9 + Math.floor(i / 7) * .1 };
+    });
+    // Picks: one you love, and what circles it.
+    const big = phone ? 1.35 : 1.9, spread = phone ? .62 : 1;
+    stage.form("orbit", { tilt: .17, pivot: -.8, cam: [0, -.55, 10], hush: .97, hushAt: [.5, .1], mood: MOOD.blue }, (i, r) => {
+      if (i === 19) return { y: .5, z: .6, s: big, delay: .5 };
+      const n = i > 19 ? i - 1 : i, rings = [[14, 2.9, .5, .16], [24, 4.5, .56, -.1], [36, 6.3, .62, .07]];
+      let k = n;
+      for (const [cnt, rad, s, spin] of rings) { if (k < cnt) { const a = k / cnt * 6.283; return { x: Math.cos(a) * rad * spread, z: Math.sin(a) * rad * spread, y: Math.sin(a * 3) * .12, s: s * (phone ? .8 : 1), spin, dim: .95 }; } k -= cnt; }
+      return crowd(r, .14, .3);
+    });
+    // Year in Review: posters write the numbers.
+    for (const [name, text, mood] of [["hours", "1,020", MOOD.coral], ["titles", "77", MOOD.earth], ["added", "358", MOOD.warm]]) {
+      const t = lettering(text, W * (phone ? .92 : .8), H * .44, Math.floor(N * .92)), n = t.cells.length;
+      stage.form(name, { sway: .5, pointer: 1, mood }, (i, r) => {
+        const c = t.cells[(i * 397) % N];
+        if (!c) return crowd(r, .12);
+        return { x: c[0] * unit, y: (c[1] + H * .07) * unit, z: (r() - .5) * .12, s: t.cw * .93 * unit, roll: (r() - .5) * .05, tint: [1.3, .62, .52], mix: .52, blur: 0, delay: ramp(c[0], -W * .4, W * .4) * .8 + r() * .2 };
+      });
+      L[name] = t.h;
+    }
+    $$(".num").forEach((p, k) => { p.style.top = H * .43 + L[["hours", "titles", "added"][k]] / 2 + (phone ? 22 : 34) + "px"; });
+    // Behind the reading part of the page: a few, far away.
+    stage.form("calm", { sway: 1, pointer: 0, mood: MOOD.warm }, (i, r) => crowd(r, .3, .16));
+    // The icon: three cards made of posters.
+    const k = Math.floor(Math.sqrt((N - 40) / 3)), u = L.ic.s / 512 * unit, cx = 0, cy = wy(L.ic.y), cw = 170 / k * u;
+    stage.form("icon", { sway: 0, pointer: 0, mood: MOOD.coral }, (i, r) => {
+      const card = Math.floor(i / (k * k)), n = i % (k * k); if (card > 2) return crowd(r, .15);
+      const lx = ((n % k) + .5) / k - .5, ly = .5 - (Math.floor(n / k) + .5) / k, roll = [.258, -.258, 0][card], mxy = [[186, 256], [326, 256], [256, 250]][card];
+      const x = lx * 170, y = ly * 255, c = Math.cos(roll), s = Math.sin(roll);
+      // The play triangle, in the icon's own numbers.
+      const tx = 256 + x, ty = 250 - y, play = card === 2 && tx > 212 && Math.abs(ty - 250) < (306 - tx) * .54;
+      return { x: cx + (mxy[0] - 256 + x * c - y * s) * u, y: cy + (256 - mxy[1] + x * s + y * c) * u, z: card === 2 ? .12 : card * .04, s: cw * .97, roll,
+        tint: card === 0 ? [.92, .27, .33] : card === 1 ? [1, .56, .42] : play ? [.95, .28, .28] : [1.15, 1.15, 1.15], mix: .86, dim: 1.05, delay: r() };
+    });
+    stage.commit();
+  }
 
-  // Layout settles once images have their sizes.
-  addEventListener("load", () => ScrollTrigger.refresh());
+  // ---------- The score ----------
+  // [from, to, formation, next formation, falling?, how far they scatter on the way]
+  const SCORE = [[.35, 1.7, "wall", "pile", 1, .5], [2.75, 3.6, "pile", "shot", 0, 1.1], [4.95, 5.55, "shot", "whirl", 0, .6], [5.55, 6.25, "whirl", "library", 0, .3],
+    [11.45, 12.3, "library", "orbit", 0, .5], [13.45, 14.35, "orbit", "hours", 0, 1.4], [15.05, 15.65, "hours", "titles", 0, .9], [16.2, 16.75, "titles", "added", 0, .9], [17.5, 18.4, "added", "calm", 0, 1.6]];
+  // Inside the window: per screen, [u, picture x, y, zoom].
+  const WIDE = [
+    [[7.35, 756, 429, 1], [7.95, 1160, 640, 1.75]],
+    [[7.9, 756, 429, 1.12], [8.55, 540, 460, 1.42], [9.2, 540, 480, 1.48]],
+    [[9.05, 620, 420, 1.3], [9.7, 640, 425, 1.34], [10.3, 720, 425, 1.36]],
+    [[10.15, 756, 429, 1], [10.8, 620, 340, 1.22], [11.5, 660, 360, 1.24]]];
+  const CLOSE = [
+    [[7.35, 575, 300, 1], [7.95, 1200, 640, 1.2]],
+    [[7.9, 640, 380, 1], [8.55, 590, 460, 1.12], [9.2, 600, 470, 1.15]],
+    [[9.05, 500, 425, 1.32], [10.3, 640, 425, 1.36]],
+    [[10.15, 380, 300, 1], [11.5, 420, 330, 1.06]]];
+  let CAMS = WIDE;
+  const POINTER = [[7.4, 1000, 300], [7.86, 1262, 790], [7.95, 1262, 790], [7.96, 900, 640], [8.55, 548, 545], [9.0, 560, 560]];
+  const CLICKS = [7.88, 8.68];
+  const TONES = [[7.9, null], [8, MOOD.blue], [9.1, MOOD.earth], [10.2, MOOD.olive]];
+
+  // ---------- Pointer ----------
+  const aim = [0, 0], ptr = [0, 0]; let ptrOn = 0, ptrWant = 0;
+  if (matchMedia("(hover: hover)").matches) {
+    addEventListener("pointermove", (e) => { aim[0] = e.clientX / W * 2 - 1; aim[1] = 1 - e.clientY / H * 2; ptrWant = 1; }, { passive: true });
+    document.addEventListener("pointerleave", () => { ptrWant = 0; });
+  }
+
+  // ---------- One frame ----------
+  const css = (el, prop, v) => { if (el["_" + prop] !== v) { el["_" + prop] = v; el.style[prop] = v; } };
+
+  function captions(u) {
+    for (const t of timed) {
+      const [a, b, c, d] = t.at, i = a < 0 ? 1 : outExpo(ramp(u, a, b)), o = ramp(u, c, d), op = Math.min(ramp(u, a, a + (b - a) * .7) || (a < 0 ? 1 : 0), 1 - ramp(o, 0, .8));
+      let tr;
+      if (t.fx === "fade") tr = "none";
+      else if (t.fx === "roll") tr = `translateY(${phone ? 0 : -50}%) translateY(${((1 - i) * 90 - o * o * 90).toFixed(1)}px) rotateX(${((1 - i) * -38 + o * o * 30).toFixed(1)}deg)`;
+      else tr = `translateY(${((1 - i) * 56 - o * o * 64).toFixed(1)}px)`;
+      const k = op.toFixed(3) + tr;
+      if (k === t.last) continue;
+      t.last = k; t.el.style.opacity = op.toFixed(3); t.el.style.transform = tr; t.el.classList.toggle("off", op < .3);
+    }
+  }
+
+  function reading(u) {
+    const p = ramp(u, 3.65, 4.6), y = p * L.s.h; let n = 0;
+    css(beam, "transform", `translateY(${y.toFixed(1)}px)`); css(beam, "opacity", (smooth(u, 3.6, 3.7) * (1 - smooth(p, .94, 1))).toFixed(3));
+    const gone = 1 - smooth(u, 4.9, 5.1);
+    found.forEach((li) => {
+      const t = u > 3.6 ? clamp((L.s.y + y - li.dataset.y + 26) / 40) : 0; if (t > .5) n++;
+      css(li, "opacity", (t * gone).toFixed(3)); css(li, "transform", `translate(${(+li.dataset.x).toFixed(1)}px, ${(+li.dataset.y + (1 - t) * 10).toFixed(1)}px)`);
+    });
+    const label = n === 1 ? "1 title found" : n + " titles found";
+    if (count.textContent !== label) count.textContent = label;
+    return { scan: wy(L.s.y + y), on: smooth(u, 3.45, 3.65) * (1 - smooth(u, 4.95, 5.2)) };
+  }
+
+  function tour(u) {
+    const b = L.b, shown = smooth(u, 6.2, 6.38), away = smooth(u, 11.35, 11.9);
+    css(win, "opacity", (shown * (1 - smooth(u, 11.6, 11.9))).toFixed(3));
+    if (u < 6 || u > 12) return;
+    CAMS = phone ? CLOSE : WIDE;
+    // Beside the captions on a computer: larger, and running off the right edge.
+    const side = phone ? 0 : smooth(u, 7.75, 8.35), scale = mix(1, Math.max(.8, W * .7 / b.w), side), w = b.w * scale, h = b.h * scale;
+    const x = mix(b.x, W * .365, side), y = mix(b.y, (H - h) / 2 + 20, side) - away * H * .5;
+    const lean = side * (1 - .55 * smooth(u, 8, 11.2)) * -9;
+    css(win, "transform", `perspective(1800px) translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) scale(${(scale / b.big).toFixed(5)}) rotateY(${lean.toFixed(2)}deg) rotateX(${(away * 32).toFixed(2)}deg)`);
+    css(win, "transformOrigin", "0 0");
+    const on = [1, smooth(u, 7.92, 8.02), smooth(u, 9.05, 9.25), smooth(u, 10.15, 10.35)]; let v0;
+    scr.forEach((img, i) => {
+      const hidden = on[i] === 0 || (on[i + 1] === 1);
+      css(img, "visibility", hidden ? "hidden" : "visible"); if (hidden) return;
+      const v = view(keys(CAMS[i], u)); v0 = v;
+      css(img, "opacity", on[i].toFixed(3)); css(img, "transform", `translate(${(v.x * v.n).toFixed(2)}px, ${(v.y * v.n).toFixed(2)}px) scale(${v.z.toFixed(4)})`);
+    });
+    if (v0) {
+      const [cx, cy] = keys(POINTER, u); let press = 0; for (const c of CLICKS) press = Math.max(press, 1 - Math.abs(u - c) / .05);
+      css(cursor, "opacity", (smooth(u, 7.45, 7.6) * (1 - smooth(u, 8.85, 9.0))).toFixed(3));
+      css(cursor, "transform", `translate(${((v0.x + cx * v0.k) * v0.n).toFixed(1)}px, ${((v0.y + cy * v0.k) * v0.n).toFixed(1)}px) scale(${(1.25 - .3 * press) * (phone ? 1 : v0.n / scale)})`);
+    }
+  }
+
+  let u = 0, last = 0, born = 0, vel = 0, slow = 0, frames = 0, started = false;
+  function frameTick(now) {
+    requestAnimationFrame(frameTick);
+    const dt = Math.min(.05, (now - last) / 1000) || .016, raw = now - last; last = now;
+    const tr = take.getBoundingClientRect(), er = end.getBoundingClientRect(), want = -tr.top / (H * PACE);
+    if (!started || Math.abs(want - u) > 3) { if (started && want > 0 && want < 18.5) u = want - Math.sign(want - u) * .7; else u = want; started = true; }
+    const step = (want - u) * (1 - Math.exp(-dt * 10)); u += step; vel += (clamp(step / dt * .35, -1, 1) - vel) * .12;
+    for (const k of [0, 1]) ptr[k] += (aim[k] - ptr[k]) * (1 - Math.exp(-dt * 6)); ptrOn += (ptrWant - ptrOn) * .06;
+
+    const inTake = tr.bottom > 0, endP = (H - er.top) / H;            // endP: 1 when the last scene fills the window
+    let st = { a: "calm", b: "calm", t: 0, fall: 0, arc: 0 }, fade = 1, scan = { scan: 0, on: 0 }, clip = [0, 0, 1, 1], clipOn = 0, mood = null, moodAmount = 0;
+    if (inTake) {
+      captions(u); scan = reading(u); tour(u);
+      let i = SCORE.findIndex((s) => u < s[1]); if (i < 0) i = SCORE.length - 1;
+      const [from, to, a, b, fall, arc] = SCORE[i]; st = { a, b, t: ramp(u, from, to), fall, arc };
+      const d = stage.dpr, B = L.b; clip = [B.x * d, (H - B.y - B.h) * d, (B.x + B.w) * d, (H - B.y) * d]; clipOn = smooth(u, 6.0, 6.2) * (1 - smooth(u, 11.6, 11.95));
+      if (u > 6.38) clip = [0, 0, 0, 0];                             // the real window has taken over
+      const k = TONES.findLastIndex((t) => u >= t[0]); if (k >= 0 && TONES[k][1]) { const p = TONES[k - 1][1] || TONES[k][1], q = smooth(u, TONES[k][0], TONES[k][0] + .5); mood = TONES[k][1].map((c, m) => c.map((v, n) => mix(p[m][n], v, q) * 1.5)); moodAmount = (k === 1 ? q : 1) * (1 - smooth(u, 11.4, 12)); }
+      fade = 1 - .45 * smooth(u, 17.9, 18.6);
+    } else if (endP > 0) {
+      const t = ramp(endP, .35, 1.6); st = { a: "calm", b: "icon", t, fall: 0, arc: 1.2 };
+      const solid = smooth(endP, 1.62, 1.8); fade = mix(.55, 1, smooth(endP, .2, .8)) * (1 - smooth(endP, 1.8, 2.05) * .999);
+      css(endIcon, "opacity", solid.toFixed(3)); css(endCopy, "opacity", smooth(endP, 1.5, 1.85).toFixed(3)); css(endCopy, "pointerEvents", endP > 1.6 ? "auto" : "none"); css(endCopy, "transform", `translateY(${((1 - outExpo(ramp(endP, 1.5, 2))) * 50).toFixed(1)}px)`);
+    } else fade = .55;
+
+    // The film grows into place; stacked cards step back as the next one covers them.
+    const fr = frame.parentElement.getBoundingClientRect();
+    if (fr.top < H && fr.bottom > 0) css(frame, "transform", `scale(${mix(.72, 1, smooth(H - fr.top, H * .1, H * 1.0)).toFixed(4)})`);
+    const cr = cards.map((c) => c.getBoundingClientRect());
+    if (cr[0].top < H && cr[2].bottom > 0) cards.forEach((c, i) => { const nx = cr[i + 1]; css(c, "transform", `scale(${nx ? (1 - .05 * ramp(nx.top, H * .8, 122 + i * 22)).toFixed(4) : 1})`); });
+
+    if (!video.paused) return;
+    stage.draw({ ...st, time: now / 1000, intro: ramp(now, born, born + 2400), vel, pointer: ptr, pointerOn: ptrOn, scan: scan.scan, scanOn: scan.on, fade, clip, clipOn, mood, moodAmount });
+
+    // Slower graphics: draw fewer pixels rather than fewer frames.
+    if (raw < 100 && now - born > 4000) { slow += raw > 24 ? 1 : 0; if (++frames === 90) { if (slow > 45 && (stage.quality || 1) > .55) { stage.quality = (stage.quality || 1) * .8; stage.resize(W, H); } slow = frames = 0; } }
+  }
+
+  // ---------- Start ----------
+  CAMS = root.clientWidth <= 820 ? CLOSE : WIDE;
+  layout();
+  let size = [W, H];
+  addEventListener("resize", () => { const w = root.clientWidth, h = set.offsetHeight; if (w === size[0] && h === size[1]) return; CAMS = w <= 820 ? CLOSE : WIDE; layout(); size = [W, H]; });
+  // A control that is off screen can still get focus from the keyboard: bring its scene back.
+  $(".hero").addEventListener("focusin", () => { if (u > .5) scrollTo(0, 0); });
+  endCopy.addEventListener("focusin", () => { if ((H - end.getBoundingClientRect().top) / H < 2) scrollTo(0, end.offsetTop + H * 1.2); });
+  const seen = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("seen"); seen.unobserve(e.target); } }), { rootMargin: "0px 0px -12% 0px" });
+  $$("[data-rise]").forEach((el) => seen.observe(el));
+  stage.load("assets/cast/").catch(() => {});
+  requestAnimationFrame((t) => { born = scrollY > H ? -9999 : t + 150; last = t; frameTick(t); });
+  if (/[?&]debug/.test(location.search)) window.__take = { get u() { return u; }, to: (v) => scrollTo(0, take.offsetTop + v * H * PACE), stage, get L() { return L; } };
 })();

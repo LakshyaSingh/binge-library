@@ -8,297 +8,172 @@
   <meta name="theme-color" content="#07070a">
   <meta property="og:title" content="Binge Library">
   <meta property="og:description" content="Every show you screenshot, in one watchlist. Free for Mac.">
-  <meta property="og:image" content="https://binge-library.vercel.app/assets/og.jpg">
+  <meta property="og:image" content="https://binge-library.vercel.app/assets/og-2.jpg">
   <meta property="og:url" content="https://binge-library.vercel.app/">
   <link rel="canonical" href="https://binge-library.vercel.app/">
   <meta property="og:type" content="website">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css">
-  <script>document.documentElement.classList.add("js")</script>
+  <link rel="preload" as="image" href="assets/cast/0.webp" type="image/webp">
+  <link rel="stylesheet" href="styles.css?v=3">
+  <script>
+    // The moving version needs WebGL2 and no "reduce motion" setting. Without them the page is a normal, still one.
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches && window.WebGL2RenderingContext) document.documentElement.classList.add("live");
+  </script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
+  <canvas id="stage" aria-hidden="true"></canvas>
 
   <header class="nav" id="nav">
-    <a class="brand" href="#top" aria-label="Binge Library, back to top">
-      <img src="assets/icon.png" alt="" width="28" height="28">
-      <span>Binge Library</span>
-    </a>
+    <a class="brand" href="#top" aria-label="Binge Library, back to top"><img src="assets/icon.png" alt="" width="28" height="28"><span>Binge Library</span></a>
     <nav class="nav-links" aria-label="Site">
       <a href="#features">Features</a>
       <a href="#film">Film</a>
       <a href="#faq">FAQ</a>
       <a class="nav-gh" href="https://github.com/LakshyaSingh/binge-library">GitHub</a>
-      <a class="btn btn-light btn-sm nav-cta" href="https://github.com/LakshyaSingh/binge-library/releases/latest/download/Binge-Library.dmg">
-        <svg class="dl" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M12 4v11m-5-4.5 5 5 5-5M5 20h14"/></svg>
-        Download
-      </a>
+      <a class="btn btn-light btn-sm" href="https://github.com/LakshyaSingh/binge-library/releases/latest/download/Binge-Library.dmg"><svg class="dl" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M12 4v11m-5-4.5 5 5 5-5M5 20h14"/></svg> Download</a>
     </nav>
   </header>
 
   <main id="main">
-    <!-- 1. Hero. Posters float around the headline, then gather into the app as you scroll. -->
-    <section class="hero" id="top" aria-label="Introduction">
-      <div class="hero-stage" id="heroStage">
-        <div class="posters" id="posters" aria-hidden="true"></div>
+    <!-- One continuous take. The take is tall; the set stays on screen while main.js plays the scenes.
+         data-at="in-start in-end out-start out-end", counted in screens scrolled. -->
+    <section class="take" id="top" aria-label="What Binge Library does">
+      <span class="mark" id="features" style="--u:6.6"></span>
+      <div class="set">
 
-        <div class="hero-copy" id="heroCopy">
-          <img class="hero-icon" src="assets/icon.png" alt="Binge Library app icon" width="112" height="112">
-          <h1>Every show you screenshot.<br>In one watchlist.</h1>
-          <p class="rotator" aria-live="off">
-            <span class="rot is-on">Netflix. Prime Video. Apple TV.</span>
-            <span class="rot">No account. No server.</span>
-            <span class="rot">Free, and open source.</span>
-          </p>
-          <div class="cta-row">
-            <a class="btn btn-light" href="https://github.com/LakshyaSingh/binge-library/releases/latest/download/Binge-Library.dmg">
-              <svg class="dl" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M12 4v11m-5-4.5 5 5 5-5M5 20h14"/></svg>
-              Download for Mac <span class="btn-note">It's free</span>
-            </a>
-            <a class="btn btn-dark" href="https://github.com/LakshyaSingh/binge-library">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .3"/></svg>
-              View on GitHub
-            </a>
-          </div>
-          <p class="meta">macOS 15 or later · Apple silicon and Intel · <a class="meta-link" href="#open-anyway">First time opening it?</a></p>
-        </div>
-
-        <div class="mac-pos" aria-hidden="true">
-          <div class="mac" id="mac">
-            <img class="mac-shot" src="assets/shots/binge-library-library.webp?v=2" alt="" width="1512" height="857">
+        <div class="scene hero" data-at="-1 -1 .35 .95">
+          <h1><span class="line"><span>Every show you screenshot.</span></span> <span class="line"><span>In one watchlist.</span></span></h1>
+          <p class="lede">A free Mac app that reads your streaming screenshots and remembers every title for you.</p>
+          <div class="cta">
+            <a class="btn btn-light" href="https://github.com/LakshyaSingh/binge-library/releases/latest/download/Binge-Library.dmg"><svg class="dl" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M12 4v11m-5-4.5 5 5 5-5M5 20h14"/></svg> Download for Mac</a>
+            <a class="btn btn-dark" href="https://github.com/LakshyaSingh/binge-library"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .3"/></svg> View on GitHub</a>
           </div>
         </div>
-        <div class="mac-caps" aria-hidden="true">
-          <p class="mac-cap" id="cap1">Drop in your screenshots.</p>
-          <p class="mac-cap" id="cap2">Get one library, with where everything streams.</p>
+
+        <div class="scene lost">
+          <h2><span data-at="1.5 1.9 2.75 3.05">You screenshot what you want to watch.</span> <span class="soft" data-at="1.95 2.35 2.75 3.05">Then it’s buried.</span></h2>
         </div>
 
-        <div class="scroll-cue" id="scrollCue" aria-hidden="true"><span></span></div>
+        <div class="scene read" id="read">
+          <h2 data-at="3.05 3.45 4.95 5.25">Drop in a screenshot.</h2>
+          <div class="shot" id="shot" data-at="3.2 3.6 4.9 5.2" data-fx="fade">
+            <div class="shot-bar"><span>Screenshot</span><span id="count">0 titles found</span></div>
+            <div class="beam" id="beam"></div>
+          </div>
+          <ul class="found" id="found" aria-label="Titles found in the screenshot">
+            <li><img src="assets/check.svg" alt="" width="14" height="14">Stranger Things</li>
+            <li><img src="assets/check.svg" alt="" width="14" height="14">The Queen’s Gambit</li>
+            <li><img src="assets/check.svg" alt="" width="14" height="14">Black Mirror</li>
+            <li><img src="assets/check.svg" alt="" width="14" height="14">Bridgerton</li>
+            <li><img src="assets/check.svg" alt="" width="14" height="14">One Piece</li>
+            <li><img src="assets/check.svg" alt="" width="14" height="14">The Witcher</li>
+            <li><img src="assets/check.svg" alt="" width="14" height="14">Suits</li>
+            <li><img src="assets/check.svg" alt="" width="14" height="14">Cobra Kai</li>
+            <li><img src="assets/check.svg" alt="" width="14" height="14">Outer Banks</li>
+            <li><img src="assets/check.svg" alt="" width="14" height="14">The Umbrella Academy</li>
+            <li><img src="assets/check.svg" alt="" width="14" height="14">Berlin</li>
+            <li><img src="assets/check.svg" alt="" width="14" height="14">You</li>
+          </ul>
+        </div>
+
+        <div class="scene app" id="app">
+          <div class="win" id="win">
+            <img class="scr" src="assets/app/library.webp" alt="The Binge Library window: a sidebar and a grid of posters, each with the service it streams on" width="2400" height="1362">
+            <img class="scr" src="assets/app/detail.webp" alt="The Severance page, tinted from its artwork, with an Open in Apple TV button and season tracking" width="2400" height="1362" loading="lazy">
+            <img class="scr" src="assets/app/episodes.webp" alt="A row of episodes for My Life with the Walter Boys, with the next one to watch" width="2400" height="1362" loading="lazy">
+            <img class="scr" src="assets/app/updates.webp" alt="The Updates page, with a show that just started streaming and the next premieres counted down" width="2400" height="1362" loading="lazy">
+            <svg class="cursor" id="cursor" viewBox="0 0 22 29" aria-hidden="true"><path d="M2 1.5 L2 23 L7.3 18.2 L10.8 26.4 L14.2 25 L10.8 17 L18 17 Z" fill="#fff" stroke="#000" stroke-width="1.4" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="under">
+            <h2 data-at="6.35 6.7 7.35 7.6">Everything you want to watch, together.</h2>
+            <p data-at="6.45 6.8 7.35 7.6">With where each title streams, across eight services.</p>
+          </div>
+          <div class="beats">
+            <div class="beat" data-at="8 8.35 8.85 9.1" data-fx="roll"><h2>Open the exact show.</h2><p>Not a search page. One click takes you straight to it, on the service that has it.</p></div>
+            <div class="beat" data-at="9.1 9.45 9.95 10.2" data-fx="roll"><h2>Pick up where you left off.</h2><p>Every episode, with the next one ready. Mark a season watched in one click.</p></div>
+            <div class="beat" data-at="10.2 10.55 11.1 11.4" data-fx="roll"><h2>Know when it’s back.</h2><p>New seasons, premieres, and shows that just landed on a service you have.</p></div>
+          </div>
+        </div>
+
+        <div class="scene orbit">
+          <h2 data-at="12.2 12.6 13.3 13.6">Picks from what you love.</h2>
+          <p data-at="12.3 12.7 13.3 13.6">Every suggestion tells you why, like “Because you added Severance.”</p>
+        </div>
+
+        <div class="scene year">
+          <h2 class="sr">Your year, counted</h2>
+          <p class="num" data-at="14.25 14.6 14.95 15.2"><b class="sr">1,020</b> hours of TV and movies</p>
+          <p class="num" data-at="15.45 15.75 16.05 16.3"><b class="sr">77</b> titles watched</p>
+          <p class="num" data-at="16.55 16.85 17.4 17.7"><b class="sr">358</b> added to the library</p>
+          <p class="fine" data-at="14.4 14.8 17.4 17.7">A real year, from the person who made this app. Yours is waiting in Year in Review.</p>
+        </div>
       </div>
     </section>
 
-    <!-- 2. The pitch, lighting up word by word. -->
-    <section class="pitch" aria-label="What Binge Library is">
-      <p class="reveal" id="reveal">Binge Library reads every title in the screenshots you take on Netflix, Prime Video and Apple TV, finds where each one streams, and keeps it all in one library on your Mac. It tracks every episode, tells you when a show comes back, and suggests what to watch next. Native. Private. Free.</p>
-    </section>
-
-    <!-- 3. Feature stage: each moment acted out with real UI, pinned while you scroll. -->
-    <section class="features" id="features" aria-label="Features">
-      <div class="stage-wrap" id="stageWrap">
-        <div class="stage" id="stage">
-
-          <!-- s1: screenshot → titles -->
-          <div class="scene" data-scene="0">
-            <div class="shotcard" id="s1shot">
-              <div class="shot-top"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="shot-label">Screenshot 2026-11-26 at 9.41 PM</span></div>
-              <p class="shot-row-title">Top picks for you</p>
-              <div class="shot-row">
-                <img src="assets/posters/p19.webp" alt=""><img src="assets/posters/p14.webp" alt=""><img src="assets/posters/p18.webp" alt=""><img src="assets/posters/p8.webp" alt="">
-              </div>
-              <div class="scanline" id="s1scan"></div>
-            </div>
-            <div class="dropzone" id="s1drop">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.6-4.6a2 2 0 0 1 2.8 0L16 16m-2-2 1.6-1.6a2 2 0 0 1 2.8 0L20 14M14 8h.01M6 20h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2z"/></svg>
-              <span>Drop screenshots here</span>
-            </div>
-            <div class="found" id="s1found">
-              <div class="pill"><img src="assets/posters/p19.webp" alt=""><b>Stranger Things</b><span class="svc" style="--c:#e50914">Netflix</span></div>
-              <div class="pill"><img src="assets/posters/p14.webp" alt=""><b>The Queen's Gambit</b><span class="svc" style="--c:#e50914">Netflix</span></div>
-              <div class="pill"><img src="assets/posters/p18.webp" alt=""><b>Black Mirror</b><span class="svc" style="--c:#e50914">Netflix</span></div>
-              <div class="pill"><img src="assets/posters/p8.webp" alt=""><b>One Piece</b><span class="svc" style="--c:#e50914">Netflix</span></div>
-            </div>
-          </div>
-
-          <!-- s2: where it streams -->
-          <div class="scene" data-scene="1">
-            <div class="streams">
-              <figure class="sp"><img src="assets/posters/severance.webp" alt=""><figcaption>Severance<span class="svc badge" style="--c:#d8d8dc">Apple TV</span></figcaption></figure>
-              <figure class="sp"><img src="assets/posters/p22.webp" alt=""><figcaption>The Boys<span class="svc badge" style="--c:#00a8e1">Prime Video</span></figcaption></figure>
-              <figure class="sp"><img src="assets/posters/p19.webp" alt=""><figcaption>Stranger Things<span class="svc badge" style="--c:#e50914">Netflix</span></figcaption></figure>
-              <figure class="sp"><img src="assets/posters/slow-horses.webp" alt=""><figcaption>Slow Horses<span class="svc badge" style="--c:#d8d8dc">Apple TV</span></figcaption></figure>
-              <figure class="sp"><img src="assets/posters/perfect-liars.webp" alt=""><figcaption>Perfect Liars<span class="svc badge" style="--c:#00a8e1">Prime Video</span></figcaption></figure>
-            </div>
-            <div class="services" id="s2services">
-              <span class="svc" style="--c:#e50914">Netflix</span><span class="svc" style="--c:#00a8e1">Prime Video</span><span class="svc" style="--c:#d8d8dc">Apple TV</span><span class="svc" style="--c:#1ce783">Hulu</span><span class="svc" style="--c:#2f55ff">HBO Max</span><span class="svc" style="--c:#2f63e8">Disney+</span><span class="svc" style="--c:#d8d8dc">Peacock</span><span class="svc" style="--c:#0064ff">Paramount+</span>
-            </div>
-          </div>
-
-          <!-- s3: exact link -->
-          <div class="scene" data-scene="2">
-            <div class="detail">
-              <img class="detail-shot" src="assets/shots/scene-severance.webp?v=2" alt="">
-              <div class="ring" id="s3ring"></div>
-              <svg class="cursor" id="s3cursor" viewBox="0 0 22 29" aria-hidden="true"><path d="M2 1.5 L2 23 L7.3 18.2 L10.8 26.4 L14.2 25 L10.8 17 L18 17 Z" fill="#fff" stroke="#000" stroke-width="1.4" stroke-linejoin="round"/></svg>
-            </div>
-            <div class="toast" id="s3toast"><img src="assets/icon.png" alt=""><span>Opening <b>Severance</b> in the TV app</span></div>
-          </div>
-
-          <!-- s4: seasons -->
-          <div class="scene" data-scene="3">
-            <div class="seasons">
-              <img class="season-poster" src="assets/posters/walter-boys.webp" alt="">
-              <div class="season-body">
-                <p class="season-title">My Life with the Walter Boys</p>
-                <p class="season-meta">Series · 2023 · 3 seasons</p>
-                <div class="chips" id="s4chips">
-                  <span class="chip">S1</span><span class="chip">S2</span><span class="chip">S3</span>
-                </div>
-                <p class="season-note" id="s4note">Seasons 2–3 to watch.</p>
-                <div class="lists" id="s4lists">
-                  <span class="list-pill"><i>✓</i> Watched</span>
-                  <span class="list-pill"><i>≡</i> Up Next</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- s5: alerts -->
-          <div class="scene" data-scene="4">
-            <div class="notif" id="s5notif">
-              <img class="ni" src="assets/icon.png" alt="">
-              <div class="nt"><span class="na">BINGE LIBRARY <em>now</em></span><b>Emily in Paris: Season 6 starts Dec 24</b><span>It's streaming on Netflix.</span></div>
-              <img class="np" src="assets/posters/emily-in-paris.webp" alt="">
-            </div>
-            <div class="updates" id="s5updates">
-              <p class="up-h">Updates</p>
-              <div class="up-row"><img src="assets/posters/emily-in-paris.webp" alt=""><div><b>Emily in Paris: Season 6 starts Dec 24</b><span>It's streaming on Netflix.</span></div><em class="up-when">In 4 days</em><i class="unread"></i></div>
-              <div class="up-row"><img src="assets/posters/perfect-liars.webp" alt=""><div><b>Perfect Liars</b><span>Now streaming on Prime Video. Before, it was rent or buy only.</span></div><em class="up-open">Open</em></div>
-              <div class="up-row"><img src="assets/posters/selling-sunset.webp" alt=""><div><b>Selling Sunset: Season 10 announced</b><span>It starts December 4.</span></div></div>
-            </div>
-          </div>
-
-          <!-- s6: for you -->
-          <div class="scene" data-scene="5">
-            <div class="recs">
-              <div class="rec" id="s6a"><img src="assets/posters/slow-horses.webp" alt=""><b>Slow Horses</b><span>Because you added Severance and 12 more</span></div>
-              <div class="rec" id="s6b"><img src="assets/posters/p24.webp" alt=""><b>Reacher</b><span>Because you added The Boys and 8 more</span><i class="thumb" id="s6thumb">👎</i></div>
-              <div class="rec" id="s6c"><img src="assets/posters/p21.webp" alt=""><b>Invincible</b><span>Because you added The Boys and 21 more</span></div>
-              <div class="rec" id="s6d"><img src="assets/posters/p6.webp" alt=""><b>Outlander</b><span>Because you added Virgin River and 30 more</span></div>
-            </div>
-          </div>
-
-          <!-- s7: agents -->
-          <div class="scene" data-scene="6">
-            <div class="chat">
-              <div class="bubble me" id="s7a">Add Slow Horses to my watchlist.</div>
-              <div class="tool" id="s7t"><span class="tool-dot"></span>binge-library · add_title</div>
-              <div class="bubble ai" id="s7b">Added <b>Slow Horses</b> to Up Next. It's streaming on Apple TV.</div>
-            </div>
-            <div class="mini" id="s7mini">
-              <img src="assets/posters/severance.webp" alt=""><img src="assets/posters/p22.webp" alt=""><img src="assets/posters/p19.webp" alt=""><img class="new" id="s7new" src="assets/posters/slow-horses.webp" alt="">
-            </div>
-          </div>
-        </div>
-
-        <div class="captions" aria-live="polite">
-          <p class="caption" data-cap="0">Drop in a screenshot. <span>Every title in it, found.</span></p>
-          <p class="caption" data-cap="1">Know where everything streams. <span>Across eight services.</span></p>
-          <p class="caption" data-cap="2">Open the exact show. <span>Not a search page.</span></p>
-          <p class="caption" data-cap="3">Track every episode. <span>Pick up right where you left off.</span></p>
-          <p class="caption" data-cap="4">Hear when a show comes back. <span>Every alert, kept.</span></p>
-          <p class="caption" data-cap="5">Picks from what you love. <span>Each one says why.</span></p>
-          <p class="caption" data-cap="6">Works with your AI agents. <span>Through a private MCP server.</span></p>
-        </div>
-        <ol class="steps" aria-hidden="true"><li></li><li></li><li></li><li></li><li></li><li></li><li></li></ol>
-      </div>
-    </section>
-
-    <!-- Static list of the same features, for reduced motion and screen readers. -->
-    <section class="features-static" aria-label="Feature list">
-      <ul>
-        <li><b>Drop in a screenshot.</b> Every title in it is found, including whole Netflix rows, with an on-device fallback when there's no Gemini key.</li>
-        <li><b>Know where everything streams</b> across Netflix, Prime Video, Apple TV, Hulu, HBO Max, Disney+, Peacock and Paramount+.</li>
-        <li><b>Open the exact show,</b> not a search page. Apple TV links open in the TV app.</li>
-        <li><b>Track every episode.</b> A row of every episode opens at the next one to watch, and a partly watched show sits in both Watched and Up Next.</li>
-        <li><b>Hear when a show comes back,</b> or starts streaming on a service you pay for. Every alert is kept on the Updates page, with what airs next and a button to open each show.</li>
-        <li><b>Picks from what you love,</b> each with the titles that led to it.</li>
-        <li><b>Works with your AI agents</b> through a private, local MCP server.</li>
-      </ul>
-    </section>
-
-    <!-- 4. Film -->
     <section class="film" id="film" aria-label="Launch film">
-      <h2 class="h2" data-rise>See it in motion.</h2>
-      <div class="film-frame" data-rise>
-        <video id="filmVideo" preload="metadata" playsinline poster="assets/film-poster.webp?v=2026b">
-          <source src="assets/film.mp4?v=2026b" type="video/mp4">
-        </video>
-        <button class="play" id="playBtn" aria-label="Play the launch film">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13a1 1 0 0 0 1.5.9l10.4-6.5a1 1 0 0 0 0-1.8L9.5 4.6A1 1 0 0 0 8 5.5z"/></svg>
-        </button>
+      <h2 data-rise>Watch the film.</h2>
+      <div class="film-frame" id="filmFrame">
+        <video id="filmVideo" preload="none" playsinline poster="assets/film-poster.webp?v=2026b"><source src="assets/film.mp4?v=2026b" type="video/mp4"></video>
+        <button class="play" id="playBtn" aria-label="Play the launch film"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13a1 1 0 0 0 1.5.9l10.4-6.5a1 1 0 0 0 0-1.8L9.5 4.6A1 1 0 0 0 8 5.5z"/></svg></button>
       </div>
     </section>
 
-    <!-- 5. Real screens -->
-    <section class="screens" aria-label="Screenshots">
-      <h2 class="h2" data-rise>The real thing.</h2>
-      <p class="sub" data-rise>Captured from the app, with a real library.</p>
-      <div class="rail" id="rail" tabindex="0" aria-label="Screenshots, scroll sideways">
-        <figure><img src="assets/shots/binge-library-library.webp?v=2" alt="Up Next grid of posters with the service each streams on" loading="lazy"><figcaption>Your library</figcaption></figure>
-        <figure><img src="assets/shots/binge-library-detail.webp?v=2" alt="The Verity page tinted from its poster, with Open in Prime Video, Up Next and Watched buttons and an In Your Library panel" loading="lazy"><figcaption>Every title's page</figcaption></figure>
-        <figure><img src="assets/shots/binge-library-episodes.webp?v=2" alt="An Episodes row of stills with titles and air dates, beside season progress and the next episode" loading="lazy"><figcaption>Every episode</figcaption></figure>
-        <figure><img src="assets/shots/binge-library-cast.webp" alt="Trailers, cast and a More Like This row on the Severance page" loading="lazy"><figcaption>Trailers, cast and more like it</figcaption></figure>
-        <figure><img src="assets/shots/binge-library-foryou.webp?v=2" alt="For You opening with Continue Watching and Airing Next rows" loading="lazy"><figcaption>For You</figcaption></figure>
-        <figure><img src="assets/shots/binge-library-updates.webp?v=2" alt="Updates opening with a large card and an Open in Netflix button, then a Coming Up row with countdowns" loading="lazy"><figcaption>Updates</figcaption></figure>
-        <figure><img src="assets/shots/binge-library-review.webp" alt="Year in Review naming the viewer The Story Lover, with about 1,020 hours watched" loading="lazy"><figcaption>Year in Review</figcaption></figure>
-        <figure><img src="assets/shots/binge-library-review-panels.webp?v=2" alt="Year in Review panels for the biggest binge, top genre and top service" loading="lazy"><figcaption>Your biggest binge, top genre and service</figcaption></figure>
+    <section class="more" aria-label="More about the app">
+      <h2 data-rise>There’s more to it.</h2>
+      <div class="bento">
+        <article class="cell c-year" data-rise>
+          <div class="crop"><img src="assets/app/panels.webp" alt="Year in Review panels: the biggest binge, the top genre and the top service" width="2400" height="1362" loading="lazy"></div>
+          <h3>Your year, in full.</h3><p>Your biggest binge, a ranked Top 10, every month in posters, and a card to share.</p>
+        </article>
+        <article class="cell c-agents" data-rise>
+          <div class="talk"><p class="me">Add Slow Horses to my watchlist.</p><p class="ai">Done. Slow Horses is in Up Next. It’s streaming on Apple TV.</p></div>
+          <h3>Ask your AI agent.</h3><p>Claude and other MCP agents can search and update your library.</p>
+        </article>
+        <article class="cell c-native" data-rise>
+          <p class="big">8 MB</p>
+          <h3>Truly native.</h3><p>Made in SwiftUI for Apple silicon and Intel. It keeps itself up to date.</p>
+        </article>
+        <article class="cell c-private" data-rise>
+          <h3>Private, because it’s yours.</h3><p>No account and no server. Your library is a file on your Mac, and your keys stay in your Keychain. Screenshots can be read entirely on your Mac.</p>
+        </article>
       </div>
     </section>
 
-    <!-- 6. Year in Review numbers -->
-    <section class="year" aria-label="Year in Review">
-      <p class="eyebrow" data-rise>Year in Review</p>
-      <h2 class="h2" data-rise>Your year, counted.</h2>
-      <div class="stats">
-        <div class="stat" data-rise><b data-count="1020">0</b><span>hours watched</span></div>
-        <div class="stat" data-rise><b data-count="77">0</b><span>titles watched</span></div>
-        <div class="stat" data-rise><b data-count="358">0</b><span>added to the library</span></div>
-      </div>
-      <p class="sub" data-rise>A real year from the person who made it. Yours gets a personality, your biggest binge, your top genre and service, a ranked Top 10, every month in posters, and a card to share.</p>
-    </section>
-
-    <!-- 6b. Setup: install window and the first-run welcome -->
     <section class="setup" id="setup" aria-label="Getting started">
-      <h2 class="h2" data-rise>Up and running in a minute.</h2>
-      <p class="sub" data-rise>Drag it into Applications, open it, and a short welcome walks you through the rest.</p>
-      <div class="setup-steps">
-        <figure data-rise><img src="assets/shots/setup-install.webp" alt="The Binge Library install window, with the app and the Applications folder on light cards and an arrow between them" loading="lazy" width="1320" height="896"><figcaption><b>1</b>Drag it into Applications.</figcaption></figure>
-        <figure data-rise><img src="assets/shots/setup-welcome.webp" alt="The welcome screen, with the Binge Library cards fanned open over a coral backdrop and a Get Started button" loading="lazy" width="1600" height="908"><figcaption><b>2</b>Open it, and say hello.</figcaption></figure>
-        <figure data-rise><img src="assets/shots/setup-connect.webp" alt="The Connect The Movie Database step, with a button to get a free key and a field to paste it" loading="lazy" width="1600" height="908"><figcaption><b>3</b>Paste your free TMDB key. It's checked before it's saved.</figcaption></figure>
-      </div>
+      <h2 data-rise>Ready in a minute.</h2>
+      <ol class="cards">
+        <li class="card"><div><h3>Drag it in.</h3><p>Open the download and drop Binge Library onto Applications.</p></div><img src="assets/shots/setup-install.webp" alt="The install window, with the app and the Applications folder side by side" loading="lazy" width="1320" height="896"></li>
+        <li class="card"><div><h3>Say hello.</h3><p>A short welcome walks you through everything the first time you open it.</p></div><img src="assets/shots/setup-welcome.webp" alt="The welcome screen, with the Binge Library cards fanned open and a Get Started button" loading="lazy" width="1600" height="908"></li>
+        <li class="card"><div><h3>Connect it.</h3><p>Paste a free TMDB key. The app opens the right page and checks the key for you.</p></div><img src="assets/shots/setup-connect.webp" alt="The Connect The Movie Database step, with a field to paste your key" loading="lazy" width="1600" height="908"></li>
+      </ol>
     </section>
 
-    <!-- 7. Free -->
-    <section class="free" aria-label="Pricing">
-      <h2 class="h2" data-rise>Free. Open source. Yours.</h2>
-      <div class="cards">
-        <div class="card" data-rise><p class="card-k">No account</p><p>Your library and keys stay on your Mac. There's no server, and nothing to sign up for.</p></div>
-        <div class="card" data-rise><p class="card-k">One free key</p><p>A free TMDB key brings posters and where to watch, and the welcome shows you where to get it. A Gemini key is optional; without one, screenshots are read on your Mac.</p></div>
-        <div class="card" data-rise><p class="card-k">Open source</p><p>Every line is on GitHub. It's under the MIT license, so read it, build it yourself, or send a pull request.</p></div>
-      </div>
-      <div class="cta-row center" data-rise>
-        <a class="btn btn-light" href="https://github.com/LakshyaSingh/binge-library/releases/latest/download/Binge-Library.dmg">
-          <svg class="dl" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M12 4v11m-5-4.5 5 5 5-5M5 20h14"/></svg>
-          Download for Mac
-        </a>
-      </div>
-      <p class="meta center" data-rise>macOS 15 or later · Apple silicon and Intel · 8 MB</p>
-    </section>
-
-    <!-- 8. FAQ -->
     <section class="faq" id="faq" aria-label="Questions">
-      <h2 class="h2" data-rise>Questions</h2>
+      <h2 data-rise>Questions</h2>
       <div class="qs">
-        <details data-rise><summary>How does it read my screenshots?</summary><div class="a"><p>With a Gemini key, Google's vision models read each image and find every title, including whole rows of posters. Without one, Apple's on-device text recognition does it, free and offline. Either way, every match is shown for a quick check before it's added.</p></div></details>
-        <details data-rise><summary>Is my library private?</summary><div class="a"><p>Yes. Your library lives in a file on your Mac and your keys live in your Keychain. There's no account and no server. The app talks to TMDB for title details, to Gemini and OMDb if you add their keys, and to GitHub once a day to look for a new version.</p></div></details>
-        <details data-rise><summary>How do I install it?</summary><div class="a"><p>Open the download, and drag Binge Library onto the Applications folder in the window that appears. The first time you open it, a short welcome helps you add your free TMDB key and turn on alerts. If you already use Binge Library, choose Replace: your library, lists and keys are kept.</p></div></details>
-        <details data-rise><summary>How do I get new versions?</summary><div class="a"><p>Binge Library checks once a day and installs new versions when you quit, keeping your library and keys. You can turn that off in Settings ▸ General, or choose Check for Updates… in the Binge Library menu. Version 1.5.2 and earlier can't update themselves, so download the latest version once by hand.</p></div></details>
-        <details data-rise id="open-anyway"><summary>Why does macOS warn me the first time I open it?</summary><div class="a"><p>Binge Library isn't notarized by Apple yet, so macOS asks you to confirm once. Open it, click Done, then go to System Settings ▸ Privacy &amp; Security and click Open Anyway. After that it opens normally.</p></div></details>
-        <details data-rise><summary>Which services does it know about?</summary><div class="a"><p>Netflix, Prime Video, Apple TV, Hulu, HBO Max, Disney+, Peacock and Paramount+, with where-to-watch data for your region from JustWatch via TMDB.</p></div></details>
-        <details data-rise><summary>What does "works with AI agents" mean?</summary><div class="a"><p>Binge Library includes a Model Context Protocol server that only listens on your Mac. Agents such as Claude can search your library, add titles, mark seasons watched and get recommendations, using a key stored in your Keychain.</p></div></details>
-        <details data-rise><summary>Does it work on iPhone or Windows?</summary><div class="a"><p>Not yet. It's a native Mac app for macOS 15 or later, on Apple silicon and Intel.</p></div></details>
+        <details><summary>How does it read my screenshots?</summary><div class="a"><p>With a Gemini key, Google's vision models read each image and find every title, including whole rows of posters. Without one, Apple's on-device text recognition does it, free and offline. Either way, every match is shown for a quick check before it's added.</p></div></details>
+        <details><summary>Is my library private?</summary><div class="a"><p>Yes. Your library lives in a file on your Mac and your keys live in your Keychain. There's no account and no server. The app talks to TMDB for title details, to Gemini and OMDb if you add their keys, and to GitHub once a day to look for a new version.</p></div></details>
+        <details><summary>How do I install it?</summary><div class="a"><p>Open the download, and drag Binge Library onto the Applications folder in the window that appears. The first time you open it, a short welcome helps you add your free TMDB key and turn on alerts. If you already use Binge Library, choose Replace: your library, lists and keys are kept.</p></div></details>
+        <details><summary>How do I get new versions?</summary><div class="a"><p>Binge Library checks once a day and installs new versions when you quit, keeping your library and keys. You can turn that off in Settings ▸ General, or choose Check for Updates… in the Binge Library menu. Version 1.5.2 and earlier can't update themselves, so download the latest version once by hand.</p></div></details>
+        <details id="open-anyway"><summary>Why does macOS warn me the first time I open it?</summary><div class="a"><p>Binge Library isn't notarized by Apple yet, so macOS asks you to confirm once. Open it, click Done, then go to System Settings ▸ Privacy &amp; Security and click Open Anyway. After that it opens normally.</p></div></details>
+        <details><summary>Which services does it know about?</summary><div class="a"><p>Netflix, Prime Video, Apple TV, Hulu, HBO Max, Disney+, Peacock and Paramount+, with where-to-watch data for your region from JustWatch via TMDB.</p></div></details>
+        <details><summary>What does "works with AI agents" mean?</summary><div class="a"><p>Binge Library includes a Model Context Protocol server that only listens on your Mac. Agents such as Claude can search your library, add titles, mark seasons watched and get recommendations, using a key stored in your Keychain.</p></div></details>
+        <details><summary>Does it work on iPhone or Windows?</summary><div class="a"><p>Not yet. It's a native Mac app for macOS 15 or later, on Apple silicon and Intel.</p></div></details>
+      </div>
+    </section>
+
+    <!-- The posters come back and build the app's icon. -->
+    <section class="end" id="end" aria-label="Download">
+      <div class="end-set">
+        <img class="end-icon" id="endIcon" src="assets/icon.png" alt="Binge Library app icon" width="512" height="512">
+        <div class="end-copy">
+          <h2>Go watch something good.</h2>
+          <div class="cta"><a class="btn btn-light" href="https://github.com/LakshyaSingh/binge-library/releases/latest/download/Binge-Library.dmg"><svg class="dl" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M12 4v11m-5-4.5 5 5 5-5M5 20h14"/></svg> Download for Mac</a></div>
+          <p class="fine">Free and open source. For macOS 15 or later. <a href="#open-anyway">First time opening it?</a></p>
+        </div>
       </div>
     </section>
   </main>
@@ -310,8 +185,7 @@
     <p><a href="https://github.com/LakshyaSingh/binge-library">GitHub</a> · <a href="https://github.com/LakshyaSingh/binge-library/blob/main/LICENSE">MIT License</a> · <a href="https://github.com/LakshyaSingh/binge-library/releases/latest/download/Binge-Library.dmg">Download</a> · Made by <a href="https://portfolio-three-liart-96.vercel.app/project/binge-library">Lakshya Singh</a></p>
   </footer>
 
-  <script src="vendor/gsap.min.js" defer></script>
-  <script src="vendor/ScrollTrigger.min.js" defer></script>
-  <script src="main.js" defer></script>
+  <script src="stage.js?v=3" defer onerror="document.documentElement.classList.remove('live')"></script>
+  <script src="main.js?v=3" defer onerror="document.documentElement.classList.remove('live')"></script>
 </body>
 </html>
