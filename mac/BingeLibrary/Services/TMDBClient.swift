@@ -232,6 +232,12 @@ struct TMDBClient {
             genreIDs: r.genreIds ?? r.genres?.compactMap(\.id))
     }
 
+    /// Posters of what's popular this week, for the end of the welcome.
+    func trendingPosters() async throws -> [String] {
+        let res: SearchResponse = try await get("trending/all/week")
+        return res.results.compactMap { result($0).posterURL }
+    }
+
     func search(_ query: String, type: String? = nil, year: Int? = nil) async throws -> [TMDBResult] {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty else { return [] }

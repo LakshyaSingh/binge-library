@@ -103,6 +103,8 @@ final class AppModel {
     var openMainWindow: (() -> Void)?
     /// Bumped by Edit ▸ Find (⌘F) to put the cursor in the toolbar search field.
     var focusSearchRequest = 0
+    /// Set by Help ▸ Welcome to Binge Library to show the first-run welcome again.
+    var welcomeRequested = false
     /// Bumped by View ▸ Refresh Recommendations (⌘R).
     var refreshRecommendationsRequest = 0
 

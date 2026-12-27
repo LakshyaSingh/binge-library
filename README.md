@@ -28,8 +28,8 @@ Your keys stay in your Mac's Keychain, and your library stays on your Mac.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/install.png" alt="The install window, with Binge Library and the Applications folder on light cards and an arrow between them"><br><b>Install.</b> Drag it onto Applications.</td>
-    <td width="50%"><img src="docs/screenshots/welcome.png" alt="The first-run welcome, with the app icon's cards fanned open over a coral gradient and a Get Started button"><br><b>Welcome.</b> A short first-run guide that connects TMDB and turns on alerts.</td>
+    <td width="50%"><img src="docs/screenshots/install.png" alt="The install window, drawn as a small cinema, with Binge Library and the Applications folder on its lit screen"><br><b>Install.</b> Drag it onto Applications.</td>
+    <td width="50%"><img src="docs/screenshots/welcome.png" alt="The first-run welcome in the same cinema, with the app icon's cards and a Get Started button on the screen"><br><b>Welcome.</b> Try it with a sample screenshot, then connect TMDB and turn on alerts.</td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/detail.png" alt="The Verity title page tinted from its poster, with Open in Prime Video, Up Next and Watched buttons, a facts strip and an In Your Library panel"><br><b>Title page.</b> Tinted from the poster, with “Open in Prime Video” going straight to the title.</td>
@@ -95,7 +95,7 @@ In **Settings ▸ AI Agents**, turn on "Let AI agents use your library", then cl
 
 ## For developers
 - **Build and install:** with Xcode 16+ and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`), run `mac/install.sh`. To build with your own Apple developer account, change `DEVELOPMENT_TEAM` and the bundle ID in `mac/project.yml`.
-- **Make a release DMG:** run `mac/make-dmg.sh`. It builds a universal, ad-hoc signed DMG into `dist/` and lays out the install window through Finder, so the first run asks to let Terminal control Finder. The background art is drawn by `mac/scripts/make-dmg-background.swift`.
+- **Make a release DMG:** run `mac/make-dmg.sh`. It builds a universal, ad-hoc signed DMG into `dist/` and lays out the install window through Finder, so the first run asks to let Terminal control Finder. The background art is drawn by `mac/scripts/make-dmg-background.swift`, using the same cinema as the first-run welcome (`CinemaArt.swift`).
 - **App updates:** installed copies update themselves with [Sparkle](https://sparkle-project.org). `make-dmg.sh` also writes `dist/appcast.xml`, a signed feed that must be attached to every GitHub release next to the DMG. If you publish your own fork, change `SUFeedURL` and `SUPublicEDKey` in `mac/project.yml`.
 - **Web version:** the original Node + React app is in `server/` and `web/`. To run it: `cp .env.example .env`, add your keys, then `npm install && npm start`.
 

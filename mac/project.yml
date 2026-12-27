@@ -34,8 +34,8 @@ targets:
       properties:
         CFBundleDisplayName: Binge Library
         CFBundleName: Binge Library
-        CFBundleShortVersionString: "1.6.1"
-        CFBundleVersion: "13"
+        CFBundleShortVersionString: "1.7"
+        CFBundleVersion: "14"
         LSApplicationCategoryType: public.app-category.entertainment
         LSMinimumSystemVersion: "15.0"
         NSHumanReadableCopyright: "Movie and TV data from TMDB. Streaming availability from JustWatch."

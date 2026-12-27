@@ -130,6 +130,12 @@ struct BingeLibraryApp: App {
                 Button("Check for Updates…") { SoftwareUpdater.shared.checkNow() }
                     .disabled(!SoftwareUpdater.shared.canCheck)
             }
+            CommandGroup(before: .help) {
+                Button("Welcome to Binge Library") {
+                    model.openMainWindow?()
+                    model.welcomeRequested = true
+                }
+            }
             CommandGroup(after: .pasteboard) {
                 Divider()
                 Button(model.selecting ? "Done Selecting" : "Select Titles") { model.toggleSelecting() }

@@ -41,6 +41,12 @@ struct ContentView: View {
             // Anyone who already has a key has set the app up; don't show them the welcome.
             if !onboarded && model.hasTMDB && !showOnboarding { onboarded = true }
         }
+        .onChange(of: appearance, initial: true) { appearance.apply() }
+        .onChange(of: model.welcomeRequested, initial: true) {
+            guard model.welcomeRequested else { return }
+            model.welcomeRequested = false
+            withAnimation(.easeInOut(duration: 0.4)) { showOnboarding = true }
+        }
     }
 
     private static var debugOnboardingPage: Int {
@@ -126,7 +132,6 @@ struct ContentView: View {
             if model.detail != nil { model.closeDetail() }
             if model.addPresented { model.closeAdd() }
         }
-        .onChange(of: appearance, initial: true) { appearance.apply() }
         .onChange(of: model.focusSearchRequest) { searchFocused = true }
         // macOS puts the toolbar's search field in focus when the window opens, and nothing in the
         // page takes focus from it when clicked. Start unfocused, and let a click elsewhere end typing.

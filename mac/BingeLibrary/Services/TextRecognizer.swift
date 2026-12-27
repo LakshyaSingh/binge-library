@@ -9,6 +9,8 @@ enum TextRecognizer {
         var confidence: Float
         var height: CGFloat
         var y: CGFloat   // 0 = top of the image
+        /// Where the line is, as fractions of the image from its top left.
+        var box: CGRect = .zero
     }
 
     static func lines(in image: CGImage) throws -> [Line] {
@@ -19,7 +21,9 @@ enum TextRecognizer {
         return (request.results ?? []).compactMap { obs in
             guard let top = obs.topCandidates(1).first else { return nil }
             return Line(text: top.string, confidence: top.confidence,
-                        height: obs.boundingBox.height, y: 1 - obs.boundingBox.maxY)
+                        height: obs.boundingBox.height, y: 1 - obs.boundingBox.maxY,
+                        box: CGRect(x: obs.boundingBox.minX, y: 1 - obs.boundingBox.maxY,
+                                    width: obs.boundingBox.width, height: obs.boundingBox.height))
         }
     }
 
