@@ -143,7 +143,7 @@ p { text-wrap: pretty; }
 .card:nth-child(1) { top: 100px; } .card:nth-child(2) { top: 122px; } .card:nth-child(3) { top: 144px; }
 .card h3 { font-size: clamp(28px, 3.2vw, 46px); letter-spacing: -0.035em; }
 .card p { color: #b9b9c2; margin-top: 12px; font-size: 18px; max-width: 22em; }
-.card img { width: 100%; height: min(58vh, 480px); object-fit: cover; object-position: 50% 40%; }
+.card img { width: 100%; height: auto; aspect-ratio: 1640 / 1144; object-fit: cover; }
 
 /* ---------- FAQ ---------- */
 .qs { max-width: 780px; margin: 44px auto 0; }
@@ -211,7 +211,6 @@ html:not(.live) .end-copy { padding-top: 30px; }
   .c-year h3, .c-year > p:last-child { margin-left: 24px; margin-right: 24px; }
   .card { grid-template-columns: 1fr; padding: 28px 0 0; gap: 22px; }
   .card div { padding: 0 24px; }
-  .card img { height: auto; aspect-ratio: 4 / 3; }
   .play { width: 68px; height: 68px; margin: -34px 0 0 -34px; } .play svg { width: 28px; height: 28px; }
 }
 @media (prefers-contrast: more) { :root { --muted: #d0d0d6; --line: rgba(255,255,255,.35); } }
