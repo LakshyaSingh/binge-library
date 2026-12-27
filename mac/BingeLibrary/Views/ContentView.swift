@@ -13,12 +13,9 @@ struct ContentView: View {
     @FocusState private var searchFocused: Bool
     @Environment(\.openSettings) private var openSettings
     @Environment(\.undoManager) private var undoManager
-    #if DEBUG
-    /// -BLShowSidebar YES: start with the sidebar open, for checking it without a mouse.
-    @State private var columns: NavigationSplitViewVisibility = UserDefaults.standard.bool(forKey: "BLShowSidebar") ? .all : .automatic
-    #else
-    @State private var columns: NavigationSplitViewVisibility = .automatic
-    #endif
+    /// Whether the sidebar is hidden, remembered between launches.
+    @AppStorage("sidebarCollapsed") private var sidebarCollapsed = false
+    @State private var columns: NavigationSplitViewVisibility = UserDefaults.standard.bool(forKey: "sidebarCollapsed") ? .detailOnly : .all
 
     /// First run: the welcome flow, for people who haven't connected TMDB yet.
     @AppStorage("onboarded") private var onboarded = false
@@ -118,6 +115,8 @@ struct ContentView: View {
                         prompt: model.addPresented ? "Search Movies and TV Shows" : "Search Library")
             .searchFocused($searchFocused)
         }
+        .overlay(alignment: .leading) { if columns == .detailOnly { SidebarPeek(titles: titles) } }
+        .onChange(of: columns) { sidebarCollapsed = columns == .detailOnly }
         .onDrop(of: [.fileURL, .image], isTargeted: $dropTargeted) { providers in
             Task { model.enqueue(await ImageUtils.loadImages(from: providers)) }
             return true
@@ -255,6 +254,8 @@ struct LibraryCounts {
 struct Sidebar: View {
     @Environment(AppModel.self) private var model
     let titles: [Title]
+    /// The copy that slides out while the real sidebar is hidden.
+    var floating = false
     @State private var lists = ListsStore.shared
     @State private var creating = false
     @State private var renaming: ListsStore.List?
@@ -339,8 +340,8 @@ struct Sidebar: View {
                 deleting = nil
             }
         } message: { Text("The titles stay in your library.") }
-        // "New List…" from a poster's menu or from Select mode.
-        .alert("New List", isPresented: Binding(get: { model.newListFor != nil || model.newListForSelection },
+        // "New List…" from a poster's menu or from Select mode. Only the real sidebar asks, never both.
+        .alert("New List", isPresented: Binding(get: { !floating && (model.newListFor != nil || model.newListForSelection) },
                                                 set: { if !$0 { model.newListFor = nil; model.newListForSelection = false } })) {
             TextField("Name", text: $draftName)
             Button("Create") {
