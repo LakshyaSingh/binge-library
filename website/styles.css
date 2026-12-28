@@ -59,6 +59,8 @@ p { text-wrap: pretty; }
 .live .scene { position: absolute; inset: 0; pointer-events: none; }
 .live .scene a { pointer-events: auto; }
 .live [data-at] { will-change: transform, opacity; }
+/* Until main.js runs, only the opening is shown; otherwise every later caption flashes on top of it. */
+.live [data-at]:not(.hero), .live .shot { opacity: 0; }
 .live [data-at].off, .live [data-at].off a { pointer-events: none; }
 
 .hero { text-align: center; }
