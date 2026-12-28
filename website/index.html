@@ -16,7 +16,7 @@
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
   <link rel="preload" as="image" href="assets/cast/0.webp" type="image/webp">
-  <link rel="stylesheet" href="styles.css?v=4">
+  <link rel="stylesheet" href="styles.css?v=5">
   <script>
     // The moving version needs WebGL2 and no "reduce motion" setting. Without them the page is a normal, still one.
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches && window.WebGL2RenderingContext) document.documentElement.classList.add("live");
@@ -146,8 +146,9 @@
       <h2 data-rise>Ready in a minute.</h2>
       <ol class="cards">
         <li class="card"><div><h3>Drag it in.</h3><p>Open the download and drop Binge Library onto Applications.</p></div><img src="assets/shots/setup-install.webp?v=17" alt="The install window, drawn as a small cinema, with the app and the Applications folder on its screen" loading="lazy" width="1440" height="1016"></li>
-        <li class="card"><div><h3>Say hello.</h3><p>A short welcome walks you through everything the first time you open it.</p></div><img src="assets/shots/setup-welcome.webp?v=17" alt="The welcome, in the same cinema, with the Binge Library cards and a Get Started button on the screen" loading="lazy" width="1640" height="1144"></li>
-        <li class="card"><div><h3>Connect it.</h3><p>Paste a free TMDB key. The app opens the right page and checks the key for you.</p></div><img src="assets/shots/setup-connect.webp?v=17" alt="The Connect The Movie Database step, with a field to paste your key" loading="lazy" width="1640" height="1144"></li>
+        <li class="card"><div><h3>Say hello.</h3><p>The first time you open it, the lights come on in a small cinema.</p></div><img src="assets/shots/setup-welcome.webp?v=17" alt="The welcome, in the same cinema, with the Binge Library cards and a Get Started button on the screen" loading="lazy" width="1640" height="1144"></li>
+        <li class="card"><div><h3>Try it first.</h3><p>Drag in a sample screenshot and five shows come out of it. No key needed yet.</p></div><img src="assets/shots/setup-try.webp?v=17" alt="The welcome after dropping in the sample screenshot: One screenshot. Five shows., with five illustrated posters" loading="lazy" width="1640" height="1144"></li>
+        <li class="card"><div><h3>Connect it.</h3><p>Paste a free TMDB key and it connects by itself. The app opens the right page to get one.</p></div><img src="assets/shots/setup-connect.webp?v=17" alt="The Connect The Movie Database step, with a field to paste your key" loading="lazy" width="1640" height="1144"></li>
       </ol>
     </section>
 
@@ -156,7 +157,7 @@
       <div class="qs">
         <details><summary>How does it read my screenshots?</summary><div class="a"><p>With a Gemini key, Google's vision models read each image and find every title, including whole rows of posters. Without one, Apple's on-device text recognition does it, free and offline. Either way, every match is shown for a quick check before it's added.</p></div></details>
         <details><summary>Is my library private?</summary><div class="a"><p>Yes. Your library lives in a file on your Mac and your keys live in your Keychain. There's no account and no server. The app talks to TMDB for title details, to Gemini and OMDb if you add their keys, and to GitHub once a day to look for a new version.</p></div></details>
-        <details><summary>How do I install it?</summary><div class="a"><p>Open the download, and drag Binge Library onto the Applications folder in the window that appears. The first time you open it, a short welcome helps you add your free TMDB key and turn on alerts. If you already use Binge Library, choose Replace: your library, lists and keys are kept.</p></div></details>
+        <details><summary>How do I install it?</summary><div class="a"><p>Open the download, and drag Binge Library onto the Applications folder in the window that appears. The first time you open it, a short welcome lets you try a sample screenshot, add your free TMDB key and turn on alerts. If you already use Binge Library, choose Replace: your library, lists and keys are kept.</p></div></details>
         <details><summary>How do I get new versions?</summary><div class="a"><p>Binge Library checks once a day and installs new versions when you quit, keeping your library and keys. You can turn that off in Settings ▸ General, or choose Check for Updates… in the Binge Library menu. Version 1.5.2 and earlier can't update themselves, so download the latest version once by hand.</p></div></details>
         <details id="open-anyway"><summary>Why does macOS warn me the first time I open it?</summary><div class="a"><p>Binge Library isn't notarized by Apple yet, so macOS asks you to confirm once. Open it, click Done, then go to System Settings ▸ Privacy &amp; Security and click Open Anyway. After that it opens normally.</p></div></details>
         <details><summary>Which services does it know about?</summary><div class="a"><p>Netflix, Prime Video, Apple TV, Hulu, HBO Max, Disney+, Peacock and Paramount+, with where-to-watch data for your region from JustWatch via TMDB.</p></div></details>
@@ -186,6 +187,6 @@
   </footer>
 
   <script src="stage.js?v=3" defer onerror="document.documentElement.classList.remove('live')"></script>
-  <script src="main.js?v=3" defer onerror="document.documentElement.classList.remove('live')"></script>
+  <script src="main.js?v=4" defer onerror="document.documentElement.classList.remove('live')"></script>
 </body>
 </html>

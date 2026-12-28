@@ -9,7 +9,7 @@
   const video = $("#filmVideo"), frame = $("#filmFrame");
   $("#playBtn").addEventListener("click", () => { video.controls = true; video.play(); });
   video.addEventListener("play", () => frame.classList.add("playing"));
-  for (const e of ["pause", "ended"]) video.addEventListener(e, () => frame.classList.remove("playing"));
+  video.addEventListener("ended", () => frame.classList.remove("playing"));   // when only paused, the video's own controls are there
 
   // ---------- FAQ: open and close smoothly ----------
   const still = matchMedia("(prefers-reduced-motion: reduce)");
@@ -70,20 +70,23 @@
     $(".under").style.top = b.y + b.h + (phone ? 24 : 28) + "px";
     $$(".beat").forEach((x) => { x.style.top = phone ? b.y + b.h + 24 + "px" : "50%"; });
     // The screenshot being read.
-    const cols = phone ? 3 : 6, rows = 12 / cols, head = low ? 112 : phone ? 150 : 176, bar = 46, label = low ? 10 : 34, pad = phone ? 14 : 26, room = Math.min(phone ? W - 32 : W * .84, 1120) - 2 * pad;
-    const cw = Math.min((room - (cols - 1) * 20) / cols, ((H - head - (low ? 14 : phone ? 100 : 40) - bar - 8) / rows - label) / 1.5);
-    const gap = Math.min((room - cols * cw) / (cols - 1), Math.max(20, 134 - cw));   // far enough apart for the names to fit
-    const s = { w: cols * cw + (cols - 1) * gap + 2 * pad, h: bar + rows * (cw * 1.5 + label) + 8, y: head, cw };
+    const cols = phone && !low ? 3 : 6, rows = 12 / cols, head = low ? 112 : phone ? 150 : 176, bar = 46, label = low ? 10 : 34, pad = phone ? 14 : 26, room = Math.min(phone ? W - 32 : W * .84, 1120) - 2 * pad;
+    let cw = Math.min((room - (cols - 1) * 20) / cols, ((H - head - (low ? 14 : phone ? 100 : 40) - bar - 8) / rows - label) / 1.5);
+    let gap = Math.min((room - cols * cw) / (cols - 1), Math.max(20, 134 - cw)), side = pad;   // far enough apart for the names to fit
+    // On a phone the names are wider than the posters: equal columns, so the outer names stay inside the frame.
+    if (phone && !low) { const col = (W - 32 - 8) / cols; cw = Math.min(cw, col - 14); gap = Math.min(col, Math.max(cw + 20, 134)) - cw; side = gap / 2 + 4; }
+    const s = { w: cols * cw + (cols - 1) * gap + 2 * side, h: bar + rows * (cw * 1.5 + label) + 8, y: head, cw };
     s.x = (W - s.w) / 2;
-    s.cells = Array.from({ length: 12 }, (_, i) => ({ x: s.x + pad + (i % cols) * (cw + gap) + cw / 2, y: s.y + bar + Math.floor(i / cols) * (cw * 1.5 + label) + cw * .75 }));
+    s.cells = Array.from({ length: 12 }, (_, i) => ({ x: s.x + side + (i % cols) * (cw + gap) + cw / 2, y: s.y + bar + Math.floor(i / cols) * (cw * 1.5 + label) + cw * .75 }));
+    if (phone && !low) [s.cells[9], s.cells[10]] = [s.cells[10], s.cells[9]];   // the longest name goes in the middle
     Object.assign(shot.style, { left: s.x + "px", top: s.y + "px", width: s.w + "px", height: s.h + "px" });
     $(".read h2").style.top = (low ? 62 : phone ? 92 : 88) + "px"; $("#found").hidden = low;
     found.forEach((li, i) => { li.style.width = cw + gap + "px"; li.dataset.x = s.cells[i].x - (cw + gap) / 2; li.dataset.y = s.cells[i].y + cw * .75 + 7; });
     // The icon at the end.
-    const ic = { s: Math.min(H * .42, 380, W * .64) }; ic.y = H * .33;
+    const ic = { s: Math.min(H * (low ? .35 : .42), 380, W * .64) }; ic.y = low ? 74 + ic.s / 2 : H * .33;
     Object.assign(endIcon.style, { width: ic.s + "px" }); endIcon.style.transform = `translate(-50%, ${ic.y - ic.s / 2}px)`;
     endCopy.style.top = ic.y + ic.s / 2 + (phone ? 28 : 36) + "px";
-    L = { b, s, ic };
+    L = { b, s, ic, low };
     formations();
   }
 
@@ -176,7 +179,7 @@
     }
     $$(".num").forEach((p, k) => { p.style.top = H * .43 + L[["hours", "titles", "added"][k]] / 2 + (phone ? 22 : 34) + "px"; });
     // Behind the reading part of the page: a few, far away.
-    stage.form("calm", { sway: 1, pointer: 0, mood: MOOD.warm }, (i, r) => crowd(r, .3, .16));
+    stage.form("calm", { sway: 1, pointer: 0, mood: MOOD.warm }, (i, r) => crowd(r, phone ? .13 : .3, .16));
     // The icon: three cards made of posters.
     const k = Math.floor(Math.sqrt((N - 40) / 3)), u = L.ic.s / 512 * unit, cx = 0, cy = wy(L.ic.y), cw = 170 / k * u;
     stage.form("icon", { sway: 0, pointer: 0, mood: MOOD.coral }, (i, r) => {
@@ -201,11 +204,12 @@
     [[7.9, 756, 429, 1.12], [8.55, 540, 460, 1.42], [9.2, 540, 480, 1.48]],
     [[9.05, 620, 420, 1.3], [9.7, 640, 425, 1.34], [10.3, 720, 425, 1.36]],
     [[10.15, 756, 429, 1], [10.8, 620, 340, 1.22], [11.5, 660, 360, 1.24]]];
+  // On a phone, a close-up whose left edge falls between columns, so no word starts cut off.
   const CLOSE = [
-    [[7.35, 575, 300, 1], [7.95, 1200, 640, 1.2]],
-    [[7.9, 640, 380, 1], [8.55, 590, 460, 1.12], [9.2, 600, 470, 1.15]],
-    [[9.05, 500, 425, 1.32], [10.3, 640, 425, 1.36]],
-    [[10.15, 380, 300, 1], [11.5, 420, 330, 1.06]]];
+    [[7.35, 575, 300, 1], [7.95, 1233, 640, 1.3]],
+    [[7.9, 590, 380, 1], [8.55, 551, 460, 1.12], [9.2, 542, 470, 1.15]],
+    [[9.05, 563, 400, 1.08], [10.3, 548, 400, 1.13]],
+    [[10.15, 365, 300, 1], [11.5, 357, 330, 1.06]]];
   let CAMS = WIDE;
   const POINTER = [[7.4, 1000, 300], [7.86, 1262, 790], [7.95, 1262, 790], [7.96, 900, 640], [8.55, 548, 545], [9.0, 560, 560]];
   const CLICKS = [7.88, 8.68];
@@ -226,8 +230,8 @@
       const [a, b, c, d] = t.at, i = a < 0 ? 1 : outExpo(ramp(u, a, b)), o = ramp(u, c, d), op = Math.min(ramp(u, a, a + (b - a) * .7) || (a < 0 ? 1 : 0), 1 - ramp(o, 0, .8));
       let tr;
       if (t.fx === "fade") tr = "none";
-      else if (t.fx === "roll") tr = `translateY(${phone ? 0 : -50}%) translateY(${((1 - i) * 90 - o * o * 90).toFixed(1)}px) rotateX(${((1 - i) * -38 + o * o * 30).toFixed(1)}deg)`;
-      else tr = `translateY(${((1 - i) * 56 - o * o * 64).toFixed(1)}px)`;
+      else if (t.fx === "roll") tr = `translateY(${phone ? 0 : -50}%) translateY(${((1 - i) * 90 - o * o * (phone ? 16 : 90)).toFixed(1)}px) rotateX(${((1 - i) * -38 + o * o * 30).toFixed(1)}deg)`;
+      else tr = `translateY(${((1 - i) * 56 - o * o * (phone ? 16 : 64)).toFixed(1)}px)`;
       const k = op.toFixed(3) + tr;
       if (k === t.last) continue;
       t.last = k; t.el.style.opacity = op.toFixed(3); t.el.style.transform = tr; t.el.classList.toggle("off", op < .3);
@@ -262,7 +266,8 @@
     scr.forEach((img, i) => {
       const hidden = on[i] === 0 || (on[i + 1] === 1);
       css(img, "visibility", hidden ? "hidden" : "visible"); if (hidden) return;
-      const v = view(keys(CAMS[i], u)); v0 = v;
+      const at = keys(CAMS[i], u); if (phone && L.low && i === 1) at[1] += 26;   // a phone on its side: keep the buttons in view
+      const v = view(at); v0 = v;
       css(img, "opacity", on[i].toFixed(3)); css(img, "transform", `translate(${(v.x * v.n).toFixed(2)}px, ${(v.y * v.n).toFixed(2)}px) scale(${v.z.toFixed(4)})`);
     });
     if (v0) {
@@ -301,9 +306,13 @@
     const fr = frame.parentElement.getBoundingClientRect();
     if (fr.top < H && fr.bottom > 0) css(frame, "transform", `scale(${mix(.72, 1, smooth(H - fr.top, H * .1, H * 1.0)).toFixed(4)})`);
     const cr = cards.map((c) => c.getBoundingClientRect());
-    if (cr[0].top < H && cr[2].bottom > 0) cards.forEach((c, i) => { const nx = cr[i + 1]; css(c, "transform", `scale(${nx ? (1 - .05 * ramp(nx.top, H * .8, 122 + i * 22)).toFixed(4) : 1})`); });
+    if (cr[0].top < H && cr[cr.length - 1].bottom > 0) cards.forEach((c, i) => { const nx = cr[i + 1]; css(c, "transform", `scale(${nx ? (1 - .05 * ramp(nx.top, H * .8, 122 + i * 22)).toFixed(4) : 1})`); });
 
-    if (!video.paused) return;
+    // While the film plays, leave the graphics to it. Scrolled past, it pauses (unless it's in a window of its own).
+    if (!video.paused) {
+      if (fr.top < H && fr.bottom > 0) return;
+      if (!document.pictureInPictureElement && !document.fullscreenElement && (video.webkitPresentationMode || "inline") === "inline") video.pause();
+    }
     stage.draw({ ...st, time: now / 1000, intro: ramp(now, born, born + 2400), vel, pointer: ptr, pointerOn: ptrOn, scan: scan.scan, scanOn: scan.on, fade, clip, clipOn, mood, moodAmount });
 
     // Slower graphics: draw fewer pixels rather than fewer frames.
