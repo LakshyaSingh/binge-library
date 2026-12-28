@@ -24,7 +24,7 @@
     precision highp float; precision highp int; precision highp sampler2D;
     in vec2 aQuad; in float aLayer;
     uniform sampler2D uForm; uniform int uA, uB; uniform float uT, uFall, uArc, uTime, uAspect, uIntro, uVel, uFocal;
-    uniform vec3 uCam; uniform float uPitch; uniform vec2 uPivot, uTilt; uniform vec2 uPointer; uniform float uPointerOn, uScan;
+    uniform vec3 uCam; uniform float uPitch; uniform vec2 uPivot, uTilt; uniform vec2 uPointer; uniform float uPointerOn, uLean, uScan;
     out vec2 vUv; out float vNear, vLayer, vDim, vBlur, vSheen, vScan; out vec4 vTint; flat out float vId;
     vec4 row(int f, int r) { return texelFetch(uForm, ivec2(gl_InstanceID, f * ${ROWS} + r), 0); }
     float h1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
@@ -61,20 +61,20 @@
       vec3 c = pos - uCam; c = rx(c, uPitch);
       float depth = max(-c.z, .05);
       vec2 ndc = vec2(c.x / uAspect, c.y) * uFocal / depth;
-      // The cards around the pointer swell gently toward you, together.
+      // The cards around the pointer brighten, and where a formation lets them (uLean) swell gently toward you, together.
       vec2 away = (ndc - uPointer) * vec2(uAspect, 1.);
-      float near = exp(-dot(away, away) * 7.) * uPointerOn;
+      float near = exp(-dot(away, away) * 7.) * uPointerOn, lean = near * uLean;
       vec3 q = vec3(aQuad.x, aQuad.y * 1.5, 0.) * size;
       vec3 still = rx(pos + ry(rx(rz(q, rot.z), rot.y), rot.x) - uCam, uPitch);   // this corner, without the pointer
-      rot.x += away.x * near * .5; rot.y -= away.y * near * .5;
+      rot.x += away.x * lean * .5; rot.y -= away.y * lean * .5;
       vec4 ta = row(uA, 2), tb = row(uB, 2);
       vec3 n = ry(rx(vec3(0., 0., 1.), rot.y), rot.x);
-      vec3 v = ry(rx(rz(q * (1. + near * .015), rot.z), rot.y), rot.x);
-      vec3 w = rx(pos + v - uCam, uPitch); w.z += near * .28;
+      vec3 v = ry(rx(rz(q * (1. + lean * .015), rot.z), rot.y), rot.x);
+      vec3 w = rx(pos + v - uCam, uPitch); w.z += lean * .28;
       float zn = .1, zf = 80.;
       gl_Position = vec4(w.x * uFocal / uAspect, w.y * uFocal, (zf + zn) / (zn - zf) * w.z + 2. * zf * zn / (zn - zf), -w.z);
       // Who is in front is decided by where the cards rest, so a lifted card never passes through its neighbour.
-      if (uPointerOn > 0. && still.z < -zn) gl_Position.z = ((zf + zn) / (zn - zf) * still.z + 2. * zf * zn / (zn - zf)) / -still.z * -w.z;
+      if (uPointerOn * uLean > 0. && still.z < -zn) gl_Position.z = ((zf + zn) / (zn - zf) * still.z + 2. * zf * zn / (zn - zf)) / -still.z * -w.z;
       vUv = vec2(aQuad.x + .5, .5 - aQuad.y); vLayer = aLayer; vTint = mix(ta, tb, e);
       vDim = mix(da.x, db.x, e) + near * .2 * step(.01, size);
       vBlur = mix(da.y, db.y, e);
@@ -194,7 +194,7 @@
         at(0, p.x, p.y, p.z, p.s); at(1, p.yaw, p.pitch, p.roll, p.spin);
         at(2, ...(p.tint || [0, 0, 0]), p.mix); at(3, p.dim ?? 1, p.blur, p.follow, delay);
       }
-      this.formations[f] = { pivot: 0, tilt: 0, cam: [0, 0, CAM], pitch: 0, pointer: 1, sway: 1, hush: 0, hushAt: [.5, .5], mood: [[.05, .06, .12], [.12, .04, .035]], ...opts, d };
+      this.formations[f] = { pivot: 0, tilt: 0, cam: [0, 0, CAM], pitch: 0, pointer: 1, lean: 1, sway: 1, hush: 0, hushAt: [.5, .5], mood: [[.05, .06, .12], [.12, .04, .035]], ...opts, d };
     }
 
     commit() {
@@ -226,7 +226,7 @@
       }
       const u = this.mesh.u;
       gl.uniform1i(u.uForm, 0); gl.uniform1i(u.uArt, 1); gl.uniform1i(u.uA, this.names[s.a]); gl.uniform1i(u.uB, this.names[s.b]);
-      for (const [k, v] of Object.entries({ uT: s.t, uFall: s.fall, uArc: s.arc, uAspect: W / H, uIntro: s.intro, uVel: s.vel, uFocal: 1 / Math.tan(FOV / 2), uPitch: mix(A.pitch, B.pitch), uPointerOn: s.pointerOn * mix(A.pointer, B.pointer), uScan: s.scan, uScanOn: s.scanOn, uFade: s.fade, uClipOn: s.clipOn }))
+      for (const [k, v] of Object.entries({ uT: s.t, uFall: s.fall, uArc: s.arc, uAspect: W / H, uIntro: s.intro, uVel: s.vel, uFocal: 1 / Math.tan(FOV / 2), uPitch: mix(A.pitch, B.pitch), uPointerOn: s.pointerOn * mix(A.pointer, B.pointer), uLean: mix(A.lean, B.lean), uScan: s.scan, uScanOn: s.scanOn, uFade: s.fade, uClipOn: s.clipOn }))
         if (u[k]) gl.uniform1f(u[k], v || 0);
       gl.uniform3fv(u.uCam, cam); gl.uniform2f(u.uPivot, A.pivot, B.pivot); gl.uniform2f(u.uTilt, A.tilt, B.tilt); gl.uniform2fv(u.uPointer, s.pointer);
       gl.uniform2f(u.uHush, mix(A.hush, B.hush), this.small ? 5 : 4.2); gl.uniform2fv(u.uHushAt, mixv(A.hushAt, B.hushAt));

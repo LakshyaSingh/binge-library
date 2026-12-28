@@ -135,8 +135,8 @@
       const rad = R - y * y * .075 + (col % 2 ? .09 : -.09) + (r() - .5) * .12;   // columns step in and out, so neighbours overlap without crossing
       return { x: Math.sin(a) * rad, y, z: -Math.cos(a) * rad, yaw: -a, pitch: y * .045, roll: 0, s: .72, spin: .018, follow: 1, dim: .92, blur: 0, delay: r() * .8 };
     });
-    // The pile: everything you meant to watch.
-    stage.form("pile", { cam: [0, 1.4, 10], pitch: .2, pointer: .5, sway: .5, mood: MOOD.cold }, (i, r) => {
+    // The pile: everything you meant to watch. They lie across each other, so they never lean: they would cut through.
+    stage.form("pile", { cam: [0, 1.4, 10], pitch: .2, pointer: .5, lean: 0, sway: .5, mood: MOOD.cold }, (i, r) => {
       const a = r() * 6.283, d = Math.sqrt(-2 * Math.log(1 - r() * .985)) * (phone ? 1.5 : 2.3), x = Math.cos(a) * d * (phone ? .8 : 1.5), z = Math.sin(a) * d * .8 - .4;
       const hill = 2.1 * Math.exp(-(x * x / (phone ? 3 : 9) + z * z / 4)) * r();
       return { x, y: -2.75 + hill + i * .0004, z, pitch: -1.35 + (r() - .5) * .75, yaw: (r() - .5) * .7, roll: r() * 6.283, s: .82, dim: .5 + .35 * r(), delay: r() };
