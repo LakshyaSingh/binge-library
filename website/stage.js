@@ -61,19 +61,22 @@
       vec3 c = pos - uCam; c = rx(c, uPitch);
       float depth = max(-c.z, .05);
       vec2 ndc = vec2(c.x / uAspect, c.y) * uFocal / depth;
-      // The card under the pointer leans out toward you.
+      // The cards around the pointer swell gently toward you, together.
       vec2 away = (ndc - uPointer) * vec2(uAspect, 1.);
-      float near = exp(-dot(away, away) * 14.) * uPointerOn;
-      size *= 1. + near * .16; rot.x += away.x * near * .9; rot.y -= away.y * near * .9;
+      float near = exp(-dot(away, away) * 7.) * uPointerOn;
+      vec3 q = vec3(aQuad.x, aQuad.y * 1.5, 0.) * size;
+      vec3 still = rx(pos + ry(rx(rz(q, rot.z), rot.y), rot.x) - uCam, uPitch);   // this corner, without the pointer
+      rot.x += away.x * near * .5; rot.y -= away.y * near * .5;
       vec4 ta = row(uA, 2), tb = row(uB, 2);
-      vec3 v = vec3(aQuad.x, aQuad.y * 1.5, 0.) * size;
       vec3 n = ry(rx(vec3(0., 0., 1.), rot.y), rot.x);
-      v = ry(rx(rz(v, rot.z), rot.y), rot.x);
-      vec3 w = rx(pos + v - uCam, uPitch); w.z += near * .5;
+      vec3 v = ry(rx(rz(q * (1. + near * .015), rot.z), rot.y), rot.x);
+      vec3 w = rx(pos + v - uCam, uPitch); w.z += near * .28;
       float zn = .1, zf = 80.;
       gl_Position = vec4(w.x * uFocal / uAspect, w.y * uFocal, (zf + zn) / (zn - zf) * w.z + 2. * zf * zn / (zn - zf), -w.z);
+      // Who is in front is decided by where the cards rest, so a lifted card never passes through its neighbour.
+      if (uPointerOn > 0. && still.z < -zn) gl_Position.z = ((zf + zn) / (zn - zf) * still.z + 2. * zf * zn / (zn - zf)) / -still.z * -w.z;
       vUv = vec2(aQuad.x + .5, .5 - aQuad.y); vLayer = aLayer; vTint = mix(ta, tb, e);
-      vDim = mix(da.x, db.x, e) + near * .25 * step(.01, size);
+      vDim = mix(da.x, db.x, e) + near * .2 * step(.01, size);
       vBlur = mix(da.y, db.y, e);
       vSheen = pow(max(dot(normalize(n), normalize(vec3(.35, .55, .75))), 0.), 18.) * .22;
       vScan = pos.y + v.y; vId = id; vNear = smoothstep(1.2, 3.6, -c.z);   // cards dissolve before they hit the lens

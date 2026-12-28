@@ -132,7 +132,7 @@
       if (i >= wall) { const a = r() * 6.283; return { x: Math.sin(a) * 13, y: (r() - .5) * 16, z: -Math.cos(a) * 13, yaw: -a, s: 1.4, spin: .012, follow: 1, dim: .2, blur: 2 }; }
       // Walk the cast in a scattered order so neighbours differ.
       const j = (i * 149) % wall, col = j % per, row = Math.floor(j / per), a = col / per * 6.283, y = (row - (rows - 1) / 2 + (col % 2 ? .25 : -.25)) * 1.17;
-      const rad = R - y * y * .075 + (r() - .5) * .35;
+      const rad = R - y * y * .075 + (col % 2 ? .09 : -.09) + (r() - .5) * .12;   // columns step in and out, so neighbours overlap without crossing
       return { x: Math.sin(a) * rad, y, z: -Math.cos(a) * rad, yaw: -a, pitch: y * .045, roll: 0, s: .72, spin: .018, follow: 1, dim: .92, blur: 0, delay: r() * .8 };
     });
     // The pile: everything you meant to watch.
