@@ -22,10 +22,10 @@
 
   const VERT = `#version 300 es
     precision highp float; precision highp int; precision highp sampler2D;
-    in vec2 aQuad; in float aLayer;
+    in vec2 aQuad; in float aLayer, aRank;
     uniform sampler2D uForm; uniform int uA, uB; uniform float uT, uFall, uArc, uTime, uAspect, uIntro, uVel, uFocal;
-    uniform vec3 uCam; uniform float uPitch; uniform vec2 uPivot, uTilt; uniform vec2 uPointer; uniform float uPointerOn, uLean, uScan;
-    out vec2 vUv; out float vNear, vLayer, vDim, vBlur, vSheen, vScan; out vec4 vTint; flat out float vId;
+    uniform vec3 uCam; uniform float uPitch; uniform vec2 uPivot, uTilt; uniform vec2 uPointer; uniform float uPointerOn, uLean, uScan, uRanked;
+    out vec2 vUv; out float vLayer, vDim, vBlur, vSheen, vScan; out vec4 vTint; flat out float vId;
     vec4 row(int f, int r) { return texelFetch(uForm, ivec2(gl_InstanceID, f * ${ROWS} + r), 0); }
     float h1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
     vec3 rx(vec3 v, float a) { float c = cos(a), s = sin(a); return vec3(v.x, v.y * c - v.z * s, v.y * s + v.z * c); }
@@ -46,26 +46,31 @@
       float t = clamp(uT * 1.6 - db.w * .6, 0., 1.);
       float smoothT = t * t * t * (t * (t * 6. - 15.) + 10.);
       float fallT = t < .78 ? pow(t / .78, 2.2) : 1. - .05 * sin((t - .78) / .22 * 3.14159);
-      float e = mix(smoothT, fallT, uFall);
       vec3 pa, pb, ra, rb; float sa, sb;
       place(uA, uPivot.x, uTilt.x, pa, ra, sa); place(uB, uPivot.y, uTilt.y, pb, rb, sb);
+      // Falling: cards of the wall that are beside or behind the camera come from above instead of through the lens.
+      float over = uFall * smoothstep(5., 7., pa.z);
+      pa = mix(pa, vec3(pa.x * .5, 7.5 + r1 * 4., r2 * 5. - 3.), over);
+      // The ones already on the ground come into view together, without a bounce or a scatter.
+      float ground = uFall * step(pa.y, -6.4), arc = uArc * (1. - ground);
+      float e = mix(smoothT, fallT, uFall * (1. - ground));
       vec3 pos = mix(pa, pb, e), rot = mix(ra, rb, e); float size = mix(sa, sb, e);
       float mid = sin(3.14159 * e), ang = r1 * 6.2832;
-      pos += uArc * mid * vec3(cos(ang), sin(ang) * .7, .4 + r2);
-      rot += uArc * mid * vec3(r2 - .5, r3 - .5, r1 - .5) * 1.6;
+      pos += arc * mid * vec3(cos(ang), sin(ang) * .7, .4 + r2);
+      rot += arc * mid * vec3(r2 - .5, r3 - .5, r1 - .5) * 1.6;
       // Opening: dealt out from the middle of the screen.
       float it = clamp(uIntro * 1.7 - r2 * .7, 0., 1.); it = 1. - pow(1. - it, 4.);
-      pos = mix(vec3(0., -.4, -2.), pos, it); size *= it; rot.z += (1. - it) * (r1 - .5) * 5.;
+      if (ground < .5 && pa.y < 6.8) { pos = mix(vec3(0., -.4, -2.), pos, it); size *= it; rot.z += (1. - it) * (r1 - .5) * 5.; }
       rot.y += uVel * (r3 - .5) * .5;                    // scrolling fast ruffles the cards
       // Camera
       vec3 c = pos - uCam; c = rx(c, uPitch);
       float depth = max(-c.z, .05);
+      size *= smoothstep(1.2, 4.2, depth);               // cards shrink away before they hit the lens; never see-through
       vec2 ndc = vec2(c.x / uAspect, c.y) * uFocal / depth;
       // The cards around the pointer brighten, and where a formation lets them (uLean) swell gently toward you, together.
       vec2 away = (ndc - uPointer) * vec2(uAspect, 1.);
       float near = exp(-dot(away, away) * 7.) * uPointerOn, lean = near * uLean;
       vec3 q = vec3(aQuad.x, aQuad.y * 1.5, 0.) * size;
-      vec3 still = rx(pos + ry(rx(rz(q, rot.z), rot.y), rot.x) - uCam, uPitch);   // this corner, without the pointer
       rot.x += away.x * lean * .5; rot.y -= away.y * lean * .5;
       vec4 ta = row(uA, 2), tb = row(uB, 2);
       vec3 n = ry(rx(vec3(0., 0., 1.), rot.y), rot.x);
@@ -73,23 +78,25 @@
       vec3 w = rx(pos + v - uCam, uPitch); w.z += lean * .28;
       float zn = .1, zf = 80.;
       gl_Position = vec4(w.x * uFocal / uAspect, w.y * uFocal, (zf + zn) / (zn - zf) * w.z + 2. * zf * zn / (zn - zf), -w.z);
-      // Who is in front is decided by where the cards rest, so a lifted card never passes through its neighbour.
-      if (uPointerOn * uLean > 0. && still.z < -zn) gl_Position.z = ((zf + zn) / (zn - zf) * still.z + 2. * zf * zn / (zn - zf)) / -still.z * -w.z;
+      // Paper never cuts through paper: a whole card is in front of another or behind it. Who is in front is a fixed
+      // order while they hang, fall and lie in the pile (aRank), and the distance of the card's middle everywhere else.
+      float mid1 = max(-c.z, zn), flatZ = ((zf + zn) / (zn - zf) * -mid1 + 2. * zf * zn / (zn - zf)) / mid1;
+      gl_Position.z = mix(flatZ, .9 - 1.8 * aRank, uRanked) * -w.z;
       vUv = vec2(aQuad.x + .5, .5 - aQuad.y); vLayer = aLayer; vTint = mix(ta, tb, e);
       vDim = mix(da.x, db.x, e) + near * .2 * step(.01, size);
       vBlur = mix(da.y, db.y, e);
       vSheen = pow(max(dot(normalize(n), normalize(vec3(.35, .55, .75))), 0.), 18.) * .22;
-      vScan = pos.y + v.y; vId = id; vNear = smoothstep(1.2, 3.6, -c.z);   // cards dissolve before they hit the lens
+      vScan = pos.y + v.y; vId = id;
     }`;
 
   const FRAG = `#version 300 es
     precision highp float; precision highp sampler2DArray;
-    in vec2 vUv; in float vNear, vLayer, vDim, vBlur, vSheen, vScan; in vec4 vTint; flat in float vId; out vec4 o;
+    in vec2 vUv; in float vLayer, vDim, vBlur, vSheen, vScan; in vec4 vTint; flat in float vId; out vec4 o;
     uniform sampler2DArray uArt; uniform vec4 uLoaded; uniform vec3 uAvg[${LAYERS}]; uniform float uScan, uScanOn; uniform vec2 uHush, uHushAt; uniform vec4 uClip; uniform float uClipOn;
     ${BG}
     void main() {
       vec2 q = abs(vUv - .5) * vec2(1., 1.5) - (vec2(.5, .75) - .06);
-      float d = length(max(q, 0.)) - .06, aa = fwidth(d), alpha = (1. - smoothstep(-aa, aa * .3, d)) * vNear;
+      float d = length(max(q, 0.)) - .06, aa = fwidth(d), alpha = (1. - smoothstep(-aa, aa * .3, d));
       // The posters that land in the app's grid are cut off where its window ends.
       if (vId < 20.5) { vec2 f = gl_FragCoord.xy; alpha *= 1. - uClipOn * (1. - step(uClip.x, f.x) * step(uClip.y, f.y) * step(f.x, uClip.z) * step(f.y, uClip.w)); }
       if (alpha < .02) discard;
@@ -137,6 +144,9 @@
       gl.enableVertexAttribArray(q); gl.vertexAttribPointer(q, 2, gl.FLOAT, false, 0, 0);
       gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, layers, gl.STATIC_DRAW);
       gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 1, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(l, 1);
+      const k = gl.getAttribLocation(this.mesh.p, "aRank"); this.rankBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.rankBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(this.N), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, 1, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(k, 1);
       this.vaoBack = gl.createVertexArray(); gl.bindVertexArray(this.vaoBack); gl.bindBuffer(gl.ARRAY_BUFFER, quad);
       const qb = gl.getAttribLocation(this.back.p, "aQuad"); gl.enableVertexAttribArray(qb); gl.vertexAttribPointer(qb, 2, gl.FLOAT, false, 0, 0);
       this.art = gl.createTexture(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.art);
@@ -197,6 +207,9 @@
       this.formations[f] = { pivot: 0, tilt: 0, cam: [0, 0, CAM], pitch: 0, pointer: 1, lean: 1, sway: 1, hush: 0, hushAt: [.5, .5], mood: [[.05, .06, .12], [.12, .04, .035]], ...opts, d };
     }
 
+    /* The fixed order of the cards, 0 at the back to 1 in front, for formations with `ranked`. */
+    order(ranks) { const gl = this.gl; gl.bindBuffer(gl.ARRAY_BUFFER, this.rankBuf); gl.bufferData(gl.ARRAY_BUFFER, ranks, gl.STATIC_DRAW); }
+
     commit() {
       const gl = this.gl, all = new Float32Array(this.formations.length * this.N * ROWS * 4);
       this.formations.forEach((f, i) => all.set(f.d, i * this.N * ROWS * 4));
@@ -226,7 +239,7 @@
       }
       const u = this.mesh.u;
       gl.uniform1i(u.uForm, 0); gl.uniform1i(u.uArt, 1); gl.uniform1i(u.uA, this.names[s.a]); gl.uniform1i(u.uB, this.names[s.b]);
-      for (const [k, v] of Object.entries({ uT: s.t, uFall: s.fall, uArc: s.arc, uAspect: W / H, uIntro: s.intro, uVel: s.vel, uFocal: 1 / Math.tan(FOV / 2), uPitch: mix(A.pitch, B.pitch), uPointerOn: s.pointerOn * mix(A.pointer, B.pointer), uLean: mix(A.lean, B.lean), uScan: s.scan, uScanOn: s.scanOn, uFade: s.fade, uClipOn: s.clipOn }))
+      for (const [k, v] of Object.entries({ uT: s.t, uFall: s.fall, uArc: s.arc, uAspect: W / H, uIntro: s.intro, uVel: s.vel, uFocal: 1 / Math.tan(FOV / 2), uPitch: mix(A.pitch, B.pitch), uPointerOn: s.pointerOn * mix(A.pointer, B.pointer), uLean: mix(A.lean, B.lean), uRanked: mix(A.ranked ? 1 : 0, B.ranked ? 1 : 0), uScan: s.scan, uScanOn: s.scanOn, uFade: s.fade, uClipOn: s.clipOn }))
         if (u[k]) gl.uniform1f(u[k], v || 0);
       gl.uniform3fv(u.uCam, cam); gl.uniform2f(u.uPivot, A.pivot, B.pivot); gl.uniform2f(u.uTilt, A.tilt, B.tilt); gl.uniform2fv(u.uPointer, s.pointer);
       gl.uniform2f(u.uHush, mix(A.hush, B.hush), this.small ? 5 : 4.2); gl.uniform2fv(u.uHushAt, mixv(A.hushAt, B.hushAt));

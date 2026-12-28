@@ -126,23 +126,36 @@
   const crowd = (r, dim = .3, keep = 1) => { if (r() > keep) return { x: (r() - .5) * 22, y: (r() - .5) * 14, z: -9, s: 0 }; const a = r() * 6.283, y = (r() - .5) * 15; return { x: Math.sin(a) * 15, y, z: Math.cos(a) * 15, yaw: a + Math.PI, s: 1.5, spin: .012, follow: 1, dim, blur: 2.2 }; };
 
   function formations() {
-    const N = stage.N, R = 7, per = 56, rows = 7, wall = per * rows, b = L.b;
+    const N = stage.N, R = 7, per = 56, rows = 7, wall = per * rows, behind = wall + (stage.small ? 110 : 200), b = L.b;
+    // The pile: everything you meant to watch. The nearer a card lies, the higher it is in the order; the far ones
+    // of the wall go to the back, and the twelve that make the next scene lie on top.
+    const pr = PosterStage.rng(977 + 11), ranks = new Float32Array(N), pileAt = [];
+    const lie = (r) => {
+      const a = r() * 6.283, d = Math.sqrt(-2 * Math.log(1 - r() * .985)) * (phone ? 1.5 : 2.3), x = Math.cos(a) * d * (phone ? .8 : 1.5), z = Math.sin(a) * d * .8 - .4;
+      const hill = 2.1 * Math.exp(-(x * x / (phone ? 3 : 9) + z * z / 4)) * r();
+      return { x, y: -2.75 + hill, z, pitch: -1.35 + (r() - .5) * .75, yaw: (r() - .5) * .7, roll: r() * 6.283, s: .82, dim: .5 + .35 * r(), delay: r() };
+    };
+    const lying = Array.from({ length: N - 12 }, () => lie(pr)).sort((p, q) => (p.y - q.y) * Math.sin(.2) + (p.z - q.z) * Math.cos(.2));
+    const who = [], rest = []; for (let i = 0; i < N; i++) if (i < 21 || i > 32) (i >= wall && i < behind ? who : rest).push([pr(), i]);
+    [...who, ...rest.sort((p, q) => p[0] - q[0])].forEach(([, i], k) => { pileAt[i] = lying[k]; ranks[i] = k / N; if (i >= behind) lying[k].delay = .25; });
+    for (let k = 0; k < 12; k++) {
+      const x = ((k * 5 % 12) / 11 - .5) * (phone ? 2.6 : 6.4), z = .2 + pr() * 1.5;
+      pileAt[21 + k] = { x, y: -2.7 + 1.5 * Math.exp(-(x * x / (phone ? 3 : 9) + z * z / 4)), z, pitch: -1.15 + (pr() - .5) * .3, yaw: (pr() - .5) * .4, roll: (pr() - .5) * 2.4, s: .82, dim: .82, delay: .5 + pr() * .5 };
+      ranks[21 + k] = (N - 12 + k) / N;
+    }
+    stage.order(ranks);
     // Hero: standing inside a wall of posters.
-    stage.form("wall", { pivot: 7, hush: phone ? .86 : .9, mood: MOOD.warm }, (i, r) => {
-      if (i >= wall) { const a = r() * 6.283; return { x: Math.sin(a) * 13, y: (r() - .5) * 16, z: -Math.cos(a) * 13, yaw: -a, s: 1.4, spin: .012, follow: 1, dim: .2, blur: 2 }; }
+    stage.form("wall", { ranked: true, pivot: 7, hush: phone ? .86 : .9, mood: MOOD.warm }, (i, r) => {
+      if (i >= behind) return { ...pileAt[i], y: pileAt[i].y - 7, z: pileAt[i].z - 7 };   // the ground: already lying below the screen
+      if (i >= wall) { const a = (r() - .5) * 2.6; return { x: Math.sin(a) * 13, y: (r() - .5) * 12, z: -Math.cos(a) * 13, yaw: -a, s: 1.4, dim: .2, blur: 2 }; }
       // Walk the cast in a scattered order so neighbours differ.
       const j = (i * 149) % wall, col = j % per, row = Math.floor(j / per), a = col / per * 6.283, y = (row - (rows - 1) / 2 + (col % 2 ? .25 : -.25)) * 1.17;
       const rad = R - y * y * .075 + (col % 2 ? .09 : -.09) + (r() - .5) * .12;   // columns step in and out, so neighbours overlap without crossing
       return { x: Math.sin(a) * rad, y, z: -Math.cos(a) * rad, yaw: -a, pitch: y * .045, roll: 0, s: .72, spin: .018, follow: 1, dim: .92, blur: 0, delay: r() * .8 };
     });
-    // The pile: everything you meant to watch. They lie across each other, so they never lean: they would cut through.
-    stage.form("pile", { cam: [0, 1.4, 10], pitch: .2, pointer: .5, lean: 0, sway: .5, mood: MOOD.cold }, (i, r) => {
-      const a = r() * 6.283, d = Math.sqrt(-2 * Math.log(1 - r() * .985)) * (phone ? 1.5 : 2.3), x = Math.cos(a) * d * (phone ? .8 : 1.5), z = Math.sin(a) * d * .8 - .4;
-      const hill = 2.1 * Math.exp(-(x * x / (phone ? 3 : 9) + z * z / 4)) * r();
-      return { x, y: -2.75 + hill + i * .0004, z, pitch: -1.35 + (r() - .5) * .75, yaw: (r() - .5) * .7, roll: r() * 6.283, s: .82, dim: .5 + .35 * r(), delay: r() };
-    });
+    stage.form("pile", { ranked: true, cam: [0, 1.4, 10], pitch: .2, pointer: .5, lean: 0, sway: .5, mood: MOOD.cold }, (i) => pileAt[i]);
     // The screenshot: twelve of them, in rows.
-    stage.form("shot", { sway: 0, pointer: 0, mood: MOOD.coral }, (i, r) => {
+    stage.form("shot", { ranked: true, sway: 0, pointer: 0, mood: MOOD.coral }, (i, r) => {
       const c = L.s.cells[i - 21];
       return c ? { x: wx(c.x), y: wy(c.y), z: 0, s: L.s.cw * unit, delay: .3 + r() * .5 } : crowd(r, .11, .3);
     });
